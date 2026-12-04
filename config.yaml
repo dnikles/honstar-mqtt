@@ -5,7 +5,7 @@ description: >-
   MQTT Bridge for Honda/Acura EVs based on the GM BEV3 platform.
   Polls vehicle status (battery, range, tires, charging, odometer)
   and publishes to MQTT topics.
-url: https://github.com/YOUR_GITHUB_USERNAME/honstar-mqtt
+url: https://github.com/dnikles/honstar-mqtt
 arch:
   - amd64
   - aarch64

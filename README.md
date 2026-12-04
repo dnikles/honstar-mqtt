@@ -47,7 +47,7 @@ Vehicle location is automatically updated on startup and whenever the polling lo
 2. Click the **three-dot menu** (top right) and select **Repositories**
 3. Add this repository URL:
    ```
-   https://github.com/YOUR_GITHUB_USERNAME/honstar-mqtt
+   https://github.com/dnikles/honstar-mqtt
    ```
 4. Find **HOnStar MQTT** in the add-on store and click **Install**
 5. Go to the addon **Configuration** tab and fill in your settings:

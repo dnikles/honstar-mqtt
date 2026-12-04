@@ -71,7 +71,7 @@ LABEL \
     io.hass.type="addon" \
     org.opencontainers.image.title="HOnStar MQTT" \
     org.opencontainers.image.description="MQTT Bridge for Honda/Acura EVs based on the GM BEV3 platform" \
-    org.opencontainers.image.source="https://github.com/YOUR_GITHUB_USERNAME/honstar-mqtt" \
+    org.opencontainers.image.source="https://github.com/dnikles/honstar-mqtt" \
     org.opencontainers.image.licenses="MIT"
 
 # s6-overlay entrypoint
