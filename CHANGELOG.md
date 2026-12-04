@@ -3,7 +3,7 @@
 ## [2.1.1] - 2026-12-04
 
 ### Fixed
-- Exit with a clear message when `mqtt_url` is left on auto and no MQTT broker add-on is available, instead of connecting to a blank address
+- Exit with a clear message when `mqtt_url` is left on auto and no MQTT broker add-on is available, instead of connecting to a blank address; the message explains how to recover
 - MQTT broker connection errors now show the actual reason instead of an empty message
 - Service finish script called `s6-test`, which no longer exists in s6-overlay v3, so a crash did not stop the container
 
