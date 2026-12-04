@@ -14,7 +14,7 @@ The application has full support for Home Assistant MQTT discovery, and can run 
 - Plug state and charge mode
 - Set target charge level (50-100%)
 - Estimated charge completion time and rate (kW)
-- Charge mode, charger power level, charge-limited reason, and battery preconditioning status
+- Charge mode, charge-limited reason, and battery preconditioning status
 - Estimated range
 - Climate preconditioning start/stop with temperature control
 - Lock/Unlock
@@ -152,7 +152,6 @@ Once running, the following entities are automatically created via MQTT discover
 | EV Target Charge Level | Number | Settable charge target (50-100%) |
 | EV Charge Complete | Sensor | Estimated time until charge complete |
 | EV Charge Rate | Sensor | Estimated charging rate (kW) |
-| Charger Power Level | Sensor | Charging current limit setting (e.g. Reduction Charge Level 1) |
 | Charge Limited Reason | Sensor | Why charging is being limited, if it is (e.g. No Action) |
 | Charge Mode | Sensor | e.g. Charge Now, or a scheduled mode |
 | Battery Preconditioning | Sensor | High-voltage battery preconditioning status |

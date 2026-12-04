@@ -397,10 +397,6 @@ function publishStates(brokerClient, vin, dashboard, vehicle) {
     );
   }
 
-  if (dashboard.chargerPowerLevel) {
-    brokerClient.publish(`honstar-mqtt/${vin}/ev_charger_power_level/state`, titleCase(dashboard.chargerPowerLevel), opts);
-  }
-
   if (dashboard.chargeLimitedReason) {
     brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_limited_reason/state`, titleCase(dashboard.chargeLimitedReason), opts);
   }

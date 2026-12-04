@@ -216,17 +216,11 @@ function publishDiscovery(brokerClient, vin, vehicle) {
     state_topic: `honstar-mqtt/${vin}/ev_charge_rate/state`,
   });
 
-  // Remove charging voltage/current/power entities from 2.3.x: the vehicle
-  // does not report AC voltage or current, so they could only ever show 0.
-  for (const slug of ["ev_charge_voltage", "ev_charge_current", "ev_charge_power"]) {
+  // Remove entities from earlier fork versions: the vehicle does not report AC
+  // voltage or current (2.3.x), and charger power level was not useful (2.4.0).
+  for (const slug of ["ev_charge_voltage", "ev_charge_current", "ev_charge_power", "ev_charger_power_level"]) {
     brokerClient.publish(`homeassistant/sensor/${vin}/${slug}/config`, "", opts);
   }
-
-  pub("sensor", "ev_charger_power_level", {
-    name: "Charger Power Level",
-    icon: "mdi:speedometer-medium",
-    state_topic: `honstar-mqtt/${vin}/ev_charger_power_level/state`,
-  });
 
   pub("sensor", "ev_charge_limited_reason", {
     name: "Charge Limited Reason",

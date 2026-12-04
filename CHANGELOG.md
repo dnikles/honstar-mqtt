@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.4.1] - 2026-12-04
+
+### Removed
+- Charger Power Level sensor. It reflects an in-car setting, not the charging current limit set on the charger, so it was misleading. Its entity is removed from Home Assistant automatically
+
 ## [2.4.0] - 2026-12-04
 
 ### Added

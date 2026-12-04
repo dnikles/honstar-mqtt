@@ -95,11 +95,6 @@ function parseDashboard(payload) {
       };
     }
 
-    // Charging current limit setting (e.g. "REDUCTION_CHARGE_LEVEL_1")
-    if (rb.chargerPowerLevel?.value) {
-      result.chargerPowerLevel = rb.chargerPowerLevel.value;
-    }
-
     // Why charging is limited, if it is (e.g. "No_Action")
     if (rb.hvChargeLimitedReason?.value) {
       result.chargeLimitedReason = rb.hvChargeLimitedReason.value;
