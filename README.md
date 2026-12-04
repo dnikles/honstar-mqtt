@@ -1,5 +1,5 @@
 > [!NOTE]
-> This is a community fork of [tsightler/honstar-mqtt](https://github.com/tsightler/honstar-mqtt), which was archived after its author sold their vehicle. Thanks to @tsightler for the original work. See [CHANGELOG.md](CHANGELOG.md) for what changed in the fork.
+> This is a community fork of [tsightler/honstar-mqtt](https://github.com/tsightler/honstar-mqtt), which was archived because its author no longer owns the vehicle. Thanks to @tsightler for the original work. See [CHANGELOG.md](CHANGELOG.md) for what changed in the fork.
 
 # HOnStar MQTT Gateway
 
