@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.2.0] - 2026-12-04
+
+### Added
+- Flash Lights, Honk Horn, and Stop Horn & Lights buttons (require PIN)
+
 ## [2.1.1] - 2026-12-04
 
 ### Fixed

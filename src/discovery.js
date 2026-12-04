@@ -131,6 +131,20 @@ function publishDiscovery(brokerClient, vin, vehicle) {
     payload_press: "PRESS",
   });
 
+  // Horn / lights buttons (require PIN)
+  for (const [slug, name, icon] of [
+    ["flash_lights", "Flash Lights", "mdi:car-light-high"],
+    ["honk_horn", "Honk Horn", "mdi:bullhorn"],
+    ["stop_horn_lights", "Stop Horn & Lights", "mdi:volume-off"],
+  ]) {
+    pub("button", slug, {
+      name,
+      icon,
+      command_topic: `honstar-mqtt/${vin}/${slug}/set`,
+      payload_press: "PRESS",
+    });
+  }
+
   // Locate vehicle button
   pub("button", "locate", {
     name: "Locate Vehicle",

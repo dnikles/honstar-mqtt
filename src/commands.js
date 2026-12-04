@@ -8,6 +8,7 @@ const {
   requestUnlockDoors,
   requestStopCharging,
   requestLocateVehicle,
+  requestHornLights,
 } = require("./api");
 
 /**
@@ -315,7 +316,31 @@ async function stopCharging(
   return true;
 }
 
+// action: "lgt" (flash lights), "hrn" (honk horn) or "sop" (stop both).
+// Only one attempt by default: if a confirmation is merely slow, retrying
+// would honk the horn again.
+async function hornLights(
+  getToken,
+  vin,
+  pin,
+  action,
+  { maxAttempts = 1, verifyTimeout = 60000 } = {}
+) {
+  await executeCommand({
+    name: `horn/lights (${action})`,
+    httpRequest: () => requestHornLights(getToken(), vin, pin, action),
+    topicFilter: "CARFINDER_HORN_LIGHT_ASYNC",
+    parseResponse: parseStatusResponse("Horn/lights"),
+    timeout: verifyTimeout,
+    maxAttempts,
+    nonRetryableErrors: ["Pin does not match"],
+  });
+  log(`Horn/lights command (${action}) confirmed by vehicle`);
+  return true;
+}
+
 module.exports = {
+  hornLights,
   setTargetChargeLevel,
   startClimate,
   stopClimate,

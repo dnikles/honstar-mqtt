@@ -32,6 +32,7 @@ const {
   unlockDoors,
   stopCharging,
   locateVehicle,
+  hornLights,
 } = require("./src/commands");
 
 // ─── Poll Cycle ──────────────────────────────────────────────────────────────
@@ -415,6 +416,11 @@ Docker:
     const lockTopic = `honstar-mqtt/${vin}/door_lock/set`;
     const stopChargingTopic = `honstar-mqtt/${vin}/stop_charging/set`;
     const locateTopic = `honstar-mqtt/${vin}/locate/set`;
+    const hornLightTopics = {
+      [`honstar-mqtt/${vin}/flash_lights/set`]: "lgt",
+      [`honstar-mqtt/${vin}/honk_horn/set`]: "hrn",
+      [`honstar-mqtt/${vin}/stop_horn_lights/set`]: "sop",
+    };
 
     const commandTopics = [
       setChargeTopic,
@@ -423,6 +429,7 @@ Docker:
       lockTopic,
       stopChargingTopic,
       locateTopic,
+      ...Object.keys(hornLightTopics),
     ];
     brokerClient.subscribe(commandTopics, { qos: 1 }, (err) => {
       if (err) {
@@ -524,6 +531,26 @@ Docker:
         }
 
         executeStopChargingCmd();
+        return;
+      }
+
+      // ── Horn / lights ──
+      if (hornLightTopics[topic]) {
+        const action = hornLightTopics[topic];
+        if (message.toString().toUpperCase() !== "PRESS") {
+          log(`Invalid horn/lights command: ${message.toString()}`);
+          return;
+        }
+        if (!pin) {
+          log("Cannot use horn/lights: PIN not configured");
+          return;
+        }
+        // Stop is always allowed; otherwise ignore presses while one is running
+        if (action !== "sop" && activeOps.has("hornLights")) {
+          log("Horn/lights command already in progress, ignoring");
+          return;
+        }
+        executeHornLightsCmd(action);
         return;
       }
 
@@ -772,6 +799,19 @@ Docker:
         await handleReauth(err.message);
       } finally {
         activeOps.delete('stopCharging');
+      }
+    }
+
+    async function executeHornLightsCmd(action) {
+      const opKey = action === "sop" ? "hornLightsStop" : "hornLights";
+      activeOps.add(opKey);
+      try {
+        await hornLights(getToken, vin, pin, action);
+      } catch (err) {
+        log(`Horn/lights command (${action}) failed: ${err.message}`);
+        await handleReauth(err.message);
+      } finally {
+        activeOps.delete(opKey);
       }
     }
 

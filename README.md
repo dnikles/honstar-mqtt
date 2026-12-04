@@ -17,6 +17,7 @@ The application has full support for Home Assistant MQTT discovery, and can run 
 - Estimated range
 - Climate preconditioning start/stop with temperature control
 - Lock/Unlock
+- Flash lights / honk horn
 - Odometer
 - Tire pressures with warning states
 - Vehicle Location (updated on startup, on odometer change, or on-demand via button entity)
@@ -158,6 +159,9 @@ Once running, the following entities are automatically created via MQTT discover
 | Lock | Lock | Lock/unlock vehicle (shows unknown after a few minutes) |
 | Location | Device Tracker | Vehicle GPS location |
 | Update Location | Button | Trigger on-demand location update |
+| Flash Lights | Button | Flash the exterior lights (requires PIN) |
+| Honk Horn | Button | Honk the horn (requires PIN) |
+| Stop Horn & Lights | Button | Stop an active horn/lights alert (requires PIN) |
 | Climate Preconditioning | Switch | Start/stop cabin preconditioning |
 | Climate Temperature | Number | Preconditioning target temp (60-90°F, remembered across restarts) |
 | Tire Pressure (x4) | Sensor | Individual tire pressures (psi) |

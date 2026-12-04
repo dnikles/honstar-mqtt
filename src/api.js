@@ -289,6 +289,19 @@ async function requestStopCharging(accessToken, vin) {
   });
 }
 
+// Car finder: action is "lgt" (flash lights), "hrn" (honk horn) or "sop" (stop both)
+const HORN_LIGHT_LABELS = { lgt: "Flash lights", hrn: "Honk horn", sop: "Stop horn/lights" };
+
+async function requestHornLights(accessToken, vin, pin, action) {
+  const label = HORN_LIGHT_LABELS[action];
+  if (!label) throw new Error(`Invalid horn/lights action: ${action}`);
+  log(`Requesting ${label.toLowerCase()}...`);
+  return sendCommand(label, `/REST/NGT/CIG/cfhl/async/${action}`, accessToken, {
+    device: vin,
+    pin,
+  });
+}
+
 async function requestLocateVehicle(accessToken, vin, pin) {
   log("Requesting vehicle location...");
   return sendCommand("Locate vehicle", "/REST/NGT/CIG/cfl/async", accessToken, {
@@ -310,4 +323,5 @@ module.exports = {
   requestUnlockDoors,
   requestStopCharging,
   requestLocateVehicle,
+  requestHornLights,
 };
