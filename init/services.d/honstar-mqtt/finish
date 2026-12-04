@@ -1,10 +1,10 @@
-#!/command/execlineb -S1
+#!/bin/sh
 # ==============================================================================
 # HOnStar MQTT - Service finish script
-# Halt container on critical errors
-# See: https://github.com/just-containers/s6-overlay#customizing-s6-behaviour
+# Halt the container when the service exits with an error, so Home Assistant /
+# Docker can restart it. $1 is the exit code (256 = killed by a signal).
 # ==============================================================================
 
-if -t { /command/s6-test $1 -ne 0 }
-if -t { /command/s6-test $1 -ne 256 }
-/run/s6/basedir/bin/halt
+if [ "$1" -ne 0 ] && [ "$1" -ne 256 ]; then
+    /run/s6/basedir/bin/halt
+fi

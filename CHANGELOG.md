@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.1] - 2026-12-04
+
+### Fixed
+- Exit with a clear message when `mqtt_url` is left on auto and no MQTT broker add-on is available, instead of connecting to a blank address
+- MQTT broker connection errors now show the actual reason instead of an empty message
+- Service finish script called `s6-test`, which no longer exists in s6-overlay v3, so a crash did not stop the container
+
+### Changed
+- An external MQTT broker no longer requires the Mosquitto add-on (`mqtt:want` instead of `mqtt:need`)
+
 ## [2.1.0] - 2026-12-04
 
 First release of the community fork.

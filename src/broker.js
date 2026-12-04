@@ -30,7 +30,10 @@ function connectBroker(mqttUrl, { willTopic } = {}) {
     });
 
     client.on("error", (err) => {
-      log(`MQTT broker error: ${err.message}`);
+      // Connection failures can arrive with an empty message (e.g. an
+      // AggregateError from Node), so fall back to the error code.
+      const detail = err.message || err.code || err.errors?.map((e) => e.message).join("; ") || String(err);
+      log(`MQTT broker error: ${detail}`);
     });
 
     client.on("offline", () => {

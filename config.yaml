@@ -1,5 +1,5 @@
 name: HOnStar MQTT
-version: "2.1.0"
+version: "2.1.1"
 slug: honstar-mqtt
 description: >-
   MQTT Bridge for Honda/Acura EVs based on the GM BEV3 platform.
@@ -14,7 +14,7 @@ arch:
 startup: application
 boot: auto
 services:
-  - mqtt:need
+  - mqtt:want
 options:
   hws_email: ""
   hws_password: ""

@@ -36,6 +36,11 @@ if [ "$ADDON_MODE" = true ]; then
     # Resolve auto_* MQTT placeholders using HA services API
     if [[ "$MQTT_URL" == *"auto_"* ]]; then
         echo "[init] Resolving MQTT auto-discovery placeholders..."
+        if ! bashio::services.available "mqtt"; then
+            echo "[init] ERROR: No MQTT broker add-on (e.g. Mosquitto) is available to auto-configure."
+            echo "[init] Set mqtt_url in the add-on configuration, e.g. mqtt://user:pass@192.168.1.10:1883"
+            exit 1
+        fi
         MQTT_HOST=$(bashio::services mqtt "host")
         MQTT_PORT=$(bashio::services mqtt "port")
         MQTT_USER=$(bashio::services mqtt "username")
