@@ -31,7 +31,6 @@ if [ "$ADDON_MODE" = true ]; then
     MQTT_URL=$(bashio::config 'mqtt_url')
     POLL_INTERVAL=$(bashio::config 'poll_interval')
     DEBUG_MODE=$(bashio::config 'debug')
-    ESTIMATE_SOC=$(bashio::config 'estimate_soc')
 
     # Resolve auto_* MQTT placeholders using HA services API
     if [[ "$MQTT_URL" == *"auto_"* ]]; then
@@ -65,7 +64,6 @@ if [ "$ADDON_MODE" = true ]; then
     export MQTT_URL="$MQTT_URL"
     export POLL_INTERVAL="$POLL_INTERVAL"
     export DEBUG="$DEBUG_MODE"
-    export ESTIMATE_SOC="$ESTIMATE_SOC"
     export TZ=$(bashio::info.timezone)
 
 else

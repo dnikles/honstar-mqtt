@@ -1,5 +1,5 @@
 name: HOnStar MQTT
-version: "2.2.0"
+version: "2.2.1"
 slug: honstar-mqtt
 description: >-
   MQTT Bridge for Honda/Acura EVs based on the GM BEV3 platform.
@@ -22,7 +22,6 @@ options:
   vin: ""
   mqtt_url: "mqtt://auto_username:auto_password@auto_hostname"
   poll_interval: 900
-  estimate_soc: false
   debug: false
 schema:
   hws_email: email
@@ -31,6 +30,5 @@ schema:
   vin: str?
   mqtt_url: str?
   poll_interval: int?
-  estimate_soc: bool?
   debug: bool?
 init: false

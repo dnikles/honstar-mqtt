@@ -31,9 +31,6 @@ The time is estimated by the vehicle and returned via the API, it should match t
 
 The estimated charge rate is not provided by the API but is calculated based on current SOC, target SOC, and estimated charge completion time.  Since polling only happens every 15 minutes, and completion time is also accurate to only 15 minutes, this number will never be 100% accurate, but it attempts to use varous hueristics to improve the accuracy.
 
-### Estimated SOC (optional)
-The vehicle sometimes reports a stale state of charge. With `estimate_soc` (add-on) / `ESTIMATE_SOC=true` (Docker), the gateway compares the reported SOC to one estimated from current range and projected range at target, and publishes the estimate when they differ by more than 3%. It is off by default.
-
 ### Locks
 The API does not return real-time lock state, if you lock the vehicle with the API and someone unlocks it with the keyfob, the unlock state will not be reflected in the app.  Because of this, the Home Assistant lock will only show the lock/unlock state for a few minutes immediately after sending the command, it will then revert to unknown state.  This makes it work easier with voice assistants since you can always tell it to lock/unlock as some devices will not resend the lock/unlock command if it thinks the device is already locked/unlocked.
 
@@ -58,7 +55,6 @@ Vehicle location is automatically updated on startup and whenever the polling lo
    - **vin** — Your vehicle's VIN (optional, defaults to first vehicle)
    - **mqtt_url** — MQTT broker URL (leave default to auto-discover from the Mosquitto addon)
    - **poll_interval** — Seconds between vehicle polls (minimum/default: 900)
-   - **estimate_soc** — Correct stale SOC readings using range (default: false)
    - **debug** — Enable debug logging (default: false)
 6. Click **Start**
 
@@ -138,7 +134,6 @@ node index.js
 | `VIN` | No | Vehicle VIN (defaults to first vehicle on account) |
 | `MQTT_URL` | Yes | MQTT broker URL (e.g. `mqtt://user:pass@host:1883`) |
 | `POLL_INTERVAL` | No | Seconds between polls (minimum/default: 900) |
-| `ESTIMATE_SOC` | No | Correct stale SOC using range (default: false) |
 | `DEBUG` | No | Enable debug logging (default: false) |
 
 ## Home Assistant Entities

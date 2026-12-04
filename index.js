@@ -23,7 +23,7 @@ const { initAwsMqtt, getAwsClient, extendConnectionDeadline, closeAwsMqtt } = re
 const { connectBroker, publishData, readRetained } = require("./src/broker");
 const { parseDashboard, printDashboard } = require("./src/dashboard");
 const { publishDiscovery } = require("./src/discovery");
-const { correctStaleSoc, publishAvailability, publishStates, updateVehicleLocation } = require("./src/states");
+const { publishAvailability, publishStates, updateVehicleLocation } = require("./src/states");
 const {
   setTargetChargeLevel,
   startClimate,
@@ -150,9 +150,6 @@ async function main() {
   const mqttUrl = process.env.MQTT_URL;
   const pin = process.env.HWS_PIN || null;
   const pollInterval = Math.max(parseInt(process.env.POLL_INTERVAL, 10) || 900, 900);
-  const estimateSoc = ["true", "1", "yes"].includes(
-    (process.env.ESTIMATE_SOC || "").toLowerCase()
-  );
 
   if (!username || !password) {
     console.log(`
@@ -169,7 +166,6 @@ Environment variables:
   MQTT_URL         MQTT broker URL (required)
                    e.g. mqtt://user:pass@192.168.1.100:1883
   POLL_INTERVAL    Seconds between polls (minimum/default: 900 = 15 min)
-  ESTIMATE_SOC     Correct stale SOC using range (true/false, default: false)
   DEBUG            Enable debug logging (true/false, default: false)
 
 Docker:
@@ -188,7 +184,6 @@ Docker:
   const { version } = require("./package.json");
   log(`HOnStar MQTT Gateway v${version} starting...`);
   log(`Poll interval: ${pollInterval}s`);
-  log(`Stale SOC estimation: ${estimateSoc ? "enabled" : "disabled"}`);
 
   // State
   let brokerClient = null;
@@ -297,7 +292,6 @@ Docker:
       const dashboard = await pollOnce(getToken, vin);
       if (dashboard) {
         consecutiveFailures = 0;
-        if (estimateSoc) correctStaleSoc(dashboard);
         printDashboard(dashboard, { climateTemp });
         publishData(brokerClient, vin, dashboard);
         publishStates(brokerClient, vin, dashboard, vehicle);

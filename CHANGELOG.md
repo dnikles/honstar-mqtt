@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.2.1] - 2026-12-04
+
+### Removed
+- Stale SOC estimation and the `estimate_soc` option. It compared reported SOC against range / projected range, two numbers the car calculates differently, so it could overwrite a correct SOC (e.g. showing 102% after charging to 80%). The SOC the vehicle reports is now always published as-is
+
 ## [2.2.0] - 2026-12-04
 
 ### Added
