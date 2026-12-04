@@ -397,21 +397,12 @@ function publishStates(brokerClient, vin, dashboard, vehicle) {
     );
   }
 
-  // Actual AC charging supply, as reported by the car. Only meaningful while
-  // charging; publish 0 otherwise so stale values don't linger.
-  if (dashboard.battery?.chargeStatus != null) {
-    const charging = isCharging(dashboard.battery.chargeStatus);
-    const volts = charging ? dashboard.chargeSettings?.acVoltage : null;
-    const amps = charging ? dashboard.chargeSettings?.acAmperage : null;
-    const haveAc = volts > 0 && amps > 0;
-    if (haveAc) debug(`Charging supply: ${volts}V × ${amps}A`);
-    brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_voltage/state`, String(haveAc ? Math.round(volts) : 0), opts);
-    brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_current/state`, String(haveAc ? Math.round(amps * 10) / 10 : 0), opts);
-    brokerClient.publish(
-      `honstar-mqtt/${vin}/ev_charge_power/state`,
-      String(haveAc ? Math.round((volts * amps) / 100) / 10 : 0),
-      opts
-    );
+  if (dashboard.chargerPowerLevel) {
+    brokerClient.publish(`honstar-mqtt/${vin}/ev_charger_power_level/state`, titleCase(dashboard.chargerPowerLevel), opts);
+  }
+
+  if (dashboard.chargeLimitedReason) {
+    brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_limited_reason/state`, titleCase(dashboard.chargeLimitedReason), opts);
   }
 
   if (dashboard.chargeSettings?.type) {

@@ -216,29 +216,22 @@ function publishDiscovery(brokerClient, vin, vehicle) {
     state_topic: `honstar-mqtt/${vin}/ev_charge_rate/state`,
   });
 
-  // Actual AC charging supply reported by the car (0 when not charging or DC fast charging)
-  pub("sensor", "ev_charge_voltage", {
-    name: "Charging Voltage",
-    device_class: "voltage",
-    state_class: "measurement",
-    unit_of_measurement: "V",
-    state_topic: `honstar-mqtt/${vin}/ev_charge_voltage/state`,
+  // Remove charging voltage/current/power entities from 2.3.x: the vehicle
+  // does not report AC voltage or current, so they could only ever show 0.
+  for (const slug of ["ev_charge_voltage", "ev_charge_current", "ev_charge_power"]) {
+    brokerClient.publish(`homeassistant/sensor/${vin}/${slug}/config`, "", opts);
+  }
+
+  pub("sensor", "ev_charger_power_level", {
+    name: "Charger Power Level",
+    icon: "mdi:speedometer-medium",
+    state_topic: `honstar-mqtt/${vin}/ev_charger_power_level/state`,
   });
 
-  pub("sensor", "ev_charge_current", {
-    name: "Charging Current",
-    device_class: "current",
-    state_class: "measurement",
-    unit_of_measurement: "A",
-    state_topic: `honstar-mqtt/${vin}/ev_charge_current/state`,
-  });
-
-  pub("sensor", "ev_charge_power", {
-    name: "Charging Power",
-    device_class: "power",
-    state_class: "measurement",
-    unit_of_measurement: "kW",
-    state_topic: `honstar-mqtt/${vin}/ev_charge_power/state`,
+  pub("sensor", "ev_charge_limited_reason", {
+    name: "Charge Limited Reason",
+    icon: "mdi:battery-alert-variant-outline",
+    state_topic: `honstar-mqtt/${vin}/ev_charge_limited_reason/state`,
   });
 
   pub("sensor", "ev_charge_mode", {

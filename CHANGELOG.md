@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.4.0] - 2026-12-04
+
+### Added
+- Charger Power Level sensor (the vehicle's charging current limit setting)
+- Charge Limited Reason sensor
+
+### Removed
+- Charging Voltage, Current, and Power sensors from 2.3.0. The vehicle does not report AC voltage or current, so they could only show 0. Their entities are removed from Home Assistant automatically
+
+### Fixed
+- Locate no longer retries when Honda refuses it under the once-per-10-minutes limit
+
 ## [2.3.1] - 2026-12-04
 
 ### Added

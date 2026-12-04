@@ -1,12 +1,5 @@
 const { log, debug } = require("./config");
 
-// Parse a numeric API value ("240", 32) to a number; null if absent or not numeric
-function toNumber(v) {
-  if (v == null || v === "") return null;
-  const n = parseFloat(v);
-  return Number.isFinite(n) ? n : null;
-}
-
 function parseDashboard(payload) {
   try {
     const data = JSON.parse(payload);
@@ -75,9 +68,6 @@ function parseDashboard(payload) {
           ? parseFloat(rb.getChargeMode.generalAwayTargetChargeLevel.value)
           : undefined,
         cabinPreconditioning: rb.getChargeMode.cabinPrecondRequest?.value,
-        // AC supply reported by the car while charging (not sent for DC fast charging)
-        acVoltage: toNumber(rb.getChargeMode.chargeModeAcVoltage?.value),
-        acAmperage: toNumber(rb.getChargeMode.chargeModeAcAmperage?.value),
       };
     }
 
@@ -103,6 +93,16 @@ function parseDashboard(payload) {
         hour: ct.hvBatteryChargeCompleteHour?.value,
         minute: ct.hvBatteryChargeCompleteMinute?.value,
       };
+    }
+
+    // Charging current limit setting (e.g. "REDUCTION_CHARGE_LEVEL_1")
+    if (rb.chargerPowerLevel?.value) {
+      result.chargerPowerLevel = rb.chargerPowerLevel.value;
+    }
+
+    // Why charging is limited, if it is (e.g. "No_Action")
+    if (rb.hvChargeLimitedReason?.value) {
+      result.chargeLimitedReason = rb.hvChargeLimitedReason.value;
     }
 
     // HV Battery Preconditioning
