@@ -216,6 +216,43 @@ function publishDiscovery(brokerClient, vin, vehicle) {
     state_topic: `honstar-mqtt/${vin}/ev_charge_rate/state`,
   });
 
+  // Actual AC charging supply reported by the car (0 when not charging or DC fast charging)
+  pub("sensor", "ev_charge_voltage", {
+    name: "Charging Voltage",
+    device_class: "voltage",
+    state_class: "measurement",
+    unit_of_measurement: "V",
+    state_topic: `honstar-mqtt/${vin}/ev_charge_voltage/state`,
+  });
+
+  pub("sensor", "ev_charge_current", {
+    name: "Charging Current",
+    device_class: "current",
+    state_class: "measurement",
+    unit_of_measurement: "A",
+    state_topic: `honstar-mqtt/${vin}/ev_charge_current/state`,
+  });
+
+  pub("sensor", "ev_charge_power", {
+    name: "Charging Power",
+    device_class: "power",
+    state_class: "measurement",
+    unit_of_measurement: "kW",
+    state_topic: `honstar-mqtt/${vin}/ev_charge_power/state`,
+  });
+
+  pub("sensor", "ev_charge_mode", {
+    name: "Charge Mode",
+    icon: "mdi:calendar-clock",
+    state_topic: `honstar-mqtt/${vin}/ev_charge_mode/state`,
+  });
+
+  pub("sensor", "ev_battery_preconditioning", {
+    name: "Battery Preconditioning",
+    icon: "mdi:battery-heart-variant",
+    state_topic: `honstar-mqtt/${vin}/ev_battery_preconditioning/state`,
+  });
+
   log("Published HA MQTT discovery configs");
 }
 

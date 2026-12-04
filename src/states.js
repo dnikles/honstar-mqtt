@@ -168,6 +168,13 @@ function publishAvailability(brokerClient, vin, available) {
   );
 }
 
+const CHARGING_STATUSES = ["charging", "CHARGING", "ACTIVE", "connected_charging", "CONNECTION_CHARGING"];
+const isCharging = (raw) => CHARGING_STATUSES.includes(raw);
+
+// "CHARGE_NOW" -> "Charge Now"
+const titleCase = (s) =>
+  s.split(/[_ ]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+
 function publishStates(brokerClient, vin, dashboard, vehicle) {
   const opts = { retain: true, qos: 1 };
 
@@ -204,13 +211,7 @@ function publishStates(brokerClient, vin, dashboard, vehicle) {
   }
 
   if (dashboard.battery?.chargeStatus != null) {
-    const raw = dashboard.battery.chargeStatus;
-    const charging =
-      raw === "charging" ||
-      raw === "CHARGING" ||
-      raw === "ACTIVE" ||
-      raw === "connected_charging" ||
-      raw === "CONNECTION_CHARGING";
+    const charging = isCharging(dashboard.battery.chargeStatus);
     brokerClient.publish(
       `honstar-mqtt/${vin}/ev_charge_state/state`,
       charging ? "ON" : "OFF",
@@ -392,6 +393,35 @@ function publishStates(brokerClient, vin, dashboard, vehicle) {
     brokerClient.publish(
       `honstar-mqtt/${vin}/ev_plug_state/state`,
       plugged ? "ON" : "OFF",
+      opts
+    );
+  }
+
+  // Actual AC charging supply, as reported by the car. Only meaningful while
+  // charging; publish 0 otherwise so stale values don't linger.
+  if (dashboard.battery?.chargeStatus != null) {
+    const charging = isCharging(dashboard.battery.chargeStatus);
+    const volts = charging ? dashboard.chargeSettings?.acVoltage : null;
+    const amps = charging ? dashboard.chargeSettings?.acAmperage : null;
+    const haveAc = volts > 0 && amps > 0;
+    if (haveAc) debug(`Charging supply: ${volts}V × ${amps}A`);
+    brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_voltage/state`, String(haveAc ? Math.round(volts) : 0), opts);
+    brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_current/state`, String(haveAc ? Math.round(amps * 10) / 10 : 0), opts);
+    brokerClient.publish(
+      `honstar-mqtt/${vin}/ev_charge_power/state`,
+      String(haveAc ? Math.round((volts * amps) / 100) / 10 : 0),
+      opts
+    );
+  }
+
+  if (dashboard.chargeSettings?.type) {
+    brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_mode/state`, titleCase(dashboard.chargeSettings.type), opts);
+  }
+
+  if (dashboard.hvBatteryPreconditioning != null) {
+    brokerClient.publish(
+      `honstar-mqtt/${vin}/ev_battery_preconditioning/state`,
+      titleCase(String(dashboard.hvBatteryPreconditioning)),
       opts
     );
   }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0] - 2026-12-04
+
+### Added
+- Charging Voltage, Charging Current, and Charging Power sensors from the AC supply values the car reports
+- Charge Mode and Battery Preconditioning sensors (data was already received but not published)
+- Climate switch now syncs with Honda's climate status each poll, so climate started from the Honda app (or ending on its own) is reflected. Commands sent in the last 5 minutes are not overridden
+
 ## [2.2.1] - 2026-12-04
 
 ### Removed

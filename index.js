@@ -18,6 +18,7 @@ const {
   generateToken,
   getVehicles,
   requestDashboard,
+  getClimateStatus,
 } = require("./src/api");
 const { initAwsMqtt, getAwsClient, extendConnectionDeadline, closeAwsMqtt } = require("./src/aws-mqtt");
 const { connectBroker, publishData, readRetained } = require("./src/broker");
@@ -203,6 +204,8 @@ Docker:
   let climateMode = "off";
   let climateTemp = 72;
   let climateOffTimer = null;
+  let lastClimateCmdTime = 0;
+  let lastClimateStatusRaw = null;
   let pendingClimateCmd = null;
   let pendingLockCmd = null;
   let lockStateTimer = null;
@@ -283,6 +286,42 @@ Docker:
     return reauthPromise;
   }
 
+  // Sync the climate switch with Honda's reported status, so climate started
+  // from the Honda app (or ending on its own) shows up in Home Assistant.
+  const CLIMATE_ON = ["ON", "ACTIVE", "RUNNING", "STARTED"];
+  const CLIMATE_OFF = ["OFF", "INACTIVE", "STOPPED"];
+  async function refreshClimateStatus() {
+    try {
+      const raw = await getClimateStatus(accessToken, vin);
+      if (raw == null) return;
+      const status = String(raw).toUpperCase();
+      if (status !== lastClimateStatusRaw) {
+        log(`Climate status reported by Honda: ${raw}`);
+        lastClimateStatusRaw = status;
+      }
+      const on = CLIMATE_ON.includes(status);
+      if (!on && !CLIMATE_OFF.includes(status)) return; // unrecognized value: leave as-is
+
+      // Don't override a command sent in the last 5 minutes; the status may lag
+      if (activeOps.has("climate") || Date.now() - lastClimateCmdTime < 5 * 60 * 1000) return;
+
+      const newMode = on ? "auto" : "off";
+      if (newMode === climateMode) return;
+      log(`Climate is ${on ? "on" : "off"} per Honda; updating switch`);
+      climateMode = newMode;
+      if (!on && climateOffTimer) {
+        clearTimeout(climateOffTimer);
+        climateOffTimer = null;
+      }
+      brokerClient.publish(`honstar-mqtt/${vin}/ev_climate/state`, on ? "ON" : "OFF", {
+        retain: true,
+        qos: 1,
+      });
+    } catch (err) {
+      debug(`Climate status check failed: ${err.message}`);
+    }
+  }
+
   // Single poll + publish cycle
   async function poll() {
     if (shuttingDown) return;
@@ -346,6 +385,8 @@ Docker:
           }
           lastOdometer = currentOdometer;
         }
+
+        await refreshClimateStatus();
 
         brokerClient.publish(`honstar-mqtt/${vin}/status`, "online", {
           retain: true,
@@ -685,6 +726,7 @@ Docker:
       pendingClimateCmd = null;
       const climateStateTopic = `honstar-mqtt/${vin}/ev_climate/state`;
       const previousMode = climateMode;
+      lastClimateCmdTime = Date.now();
 
       // Optimistically publish the desired state immediately
       brokerClient.publish(climateStateTopic, cmd, mqttOpts);
