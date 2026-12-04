@@ -1,11 +1,11 @@
 name: HOnStar MQTT
-version: "2.0.0"
+version: "2.1.0"
 slug: honstar-mqtt
 description: >-
   MQTT Bridge for Honda/Acura EVs based on the GM BEV3 platform.
   Polls vehicle status (battery, range, tires, charging, odometer)
   and publishes to MQTT topics.
-url: https://github.com/tsightler/honstar-mqtt
+url: https://github.com/YOUR_GITHUB_USERNAME/honstar-mqtt
 arch:
   - amd64
   - aarch64
@@ -22,6 +22,7 @@ options:
   vin: ""
   mqtt_url: "mqtt://auto_username:auto_password@auto_hostname"
   poll_interval: 900
+  estimate_soc: false
   debug: false
 schema:
   hws_email: email
@@ -30,6 +31,6 @@ schema:
   vin: str?
   mqtt_url: str?
   poll_interval: int?
+  estimate_soc: bool?
   debug: bool?
-image: ghcr.io/tsightler/honstar-mqtt-{arch}
 init: false

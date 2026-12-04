@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.1.0] - 2026-12-04
+
+First release of the community fork.
+
+### Added
+- `estimate_soc` / `ESTIMATE_SOC` option. Stale SOC correction is now opt-in (off by default)
+- MQTT last-will message: entities go unavailable if the gateway exits uncleanly
+- Climate temperature setting is remembered across restarts
+
+### Changed
+- Home Assistant add-on builds from source; no prebuilt images needed
+- Door lock entity no longer forces an icon, so HA shows its locked/unlocked icons
+- All Honda API calls share one request helper with a 30s timeout
+
+### Fixed
+- A hung Honda API request could stall polling permanently
+- Command retries after re-authentication used the expired access token
+- Standalone Docker startup checked `PASSWORD` instead of `HWS_PASSWORD` and always exited
+- README Docker Compose example used the wrong variable names
+
 ## [2.0.0] - 2026-05-06
 
 ### Added

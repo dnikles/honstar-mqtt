@@ -107,7 +107,7 @@ async function executeCommand({
 }
 
 async function setTargetChargeLevel(
-  accessToken,
+  getToken,
   vin,
   level,
   { maxAttempts = 5, verifyTimeout = 60000 } = {}
@@ -121,7 +121,7 @@ async function setTargetChargeLevel(
 
   await executeCommand({
     name: "set target charge level",
-    httpRequest: () => requestSetTargetChargeLevel(accessToken, vin, level),
+    httpRequest: () => requestSetTargetChargeLevel(getToken(), vin, level),
     topicFilter: "CHARGEMANAGEMENT_TARGETCHARGELEVEL_ASYNC",
     parseResponse: parseStatusResponse("Charge level"),
     timeout: verifyTimeout,
@@ -133,7 +133,7 @@ async function setTargetChargeLevel(
 }
 
 async function startClimate(
-  accessToken,
+  getToken,
   vin,
   pin,
   temperature,
@@ -143,7 +143,7 @@ async function startClimate(
 
   await executeCommand({
     name: "start climate",
-    httpRequest: () => requestStartClimate(accessToken, vin, pin, temperature),
+    httpRequest: () => requestStartClimate(getToken(), vin, pin, temperature),
     topicFilter: "ENGINE_START_STOP_ASYNC",
     parseResponse: parseStatusResponse("Climate start"),
     timeout: verifyTimeout,
@@ -156,7 +156,7 @@ async function startClimate(
 }
 
 async function stopClimate(
-  accessToken,
+  getToken,
   vin,
   pin,
   temperature,
@@ -166,7 +166,7 @@ async function stopClimate(
 
   await executeCommand({
     name: "stop climate",
-    httpRequest: () => requestStopClimate(accessToken, vin, pin, temperature),
+    httpRequest: () => requestStopClimate(getToken(), vin, pin, temperature),
     topicFilter: "ENGINE_START_STOP_ASYNC",
     parseResponse: parseStatusResponse("Climate stop"),
     timeout: verifyTimeout,
@@ -179,7 +179,7 @@ async function stopClimate(
 }
 
 async function lockDoors(
-  accessToken,
+  getToken,
   vin,
   pin,
   { maxAttempts = 3, verifyTimeout = 60000 } = {}
@@ -188,7 +188,7 @@ async function lockDoors(
 
   await executeCommand({
     name: "lock doors",
-    httpRequest: () => requestLockDoors(accessToken, vin, pin),
+    httpRequest: () => requestLockDoors(getToken(), vin, pin),
     topicFilter: "LOCK_ASYNC",
     timeout: verifyTimeout,
     maxAttempts,
@@ -218,7 +218,7 @@ async function lockDoors(
 }
 
 async function unlockDoors(
-  accessToken,
+  getToken,
   vin,
   pin,
   { maxAttempts = 3, verifyTimeout = 60000 } = {}
@@ -227,7 +227,7 @@ async function unlockDoors(
 
   await executeCommand({
     name: "unlock doors",
-    httpRequest: () => requestUnlockDoors(accessToken, vin, pin),
+    httpRequest: () => requestUnlockDoors(getToken(), vin, pin),
     topicFilter: "LOCK_ASYNC",
     timeout: verifyTimeout,
     maxAttempts,
@@ -257,7 +257,7 @@ async function unlockDoors(
 }
 
 async function locateVehicle(
-  accessToken,
+  getToken,
   vin,
   pin,
   { maxAttempts = 3, verifyTimeout = 120000 } = {}
@@ -266,7 +266,7 @@ async function locateVehicle(
 
   const result = await executeCommand({
     name: "locate vehicle",
-    httpRequest: () => requestLocateVehicle(accessToken, vin, pin),
+    httpRequest: () => requestLocateVehicle(getToken(), vin, pin),
     topicFilter: "CARFINDER_LOCATION_ASYNC",
     timeout: verifyTimeout,
     maxAttempts,
@@ -296,7 +296,7 @@ async function locateVehicle(
 }
 
 async function stopCharging(
-  accessToken,
+  getToken,
   vin,
   { maxAttempts = 3, verifyTimeout = 60000 } = {}
 ) {
@@ -304,7 +304,7 @@ async function stopCharging(
 
   await executeCommand({
     name: "stop charging",
-    httpRequest: () => requestStopCharging(accessToken, vin),
+    httpRequest: () => requestStopCharging(getToken(), vin),
     topicFilter: "CHARGEMANAGEMENT_STOPFASTCHARGE_ASYNC",
     parseResponse: parseStatusResponse("Stop charging"),
     timeout: verifyTimeout,

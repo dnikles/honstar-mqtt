@@ -147,53 +147,80 @@ async function getCigToken(accessToken, hidasIdent, vin) {
   return { cigToken: token, cigSignature: tokenSignature };
 }
 
+const HTTP_TIMEOUT_MS = 30000;
+
+// POST to an HWS endpoint with a timeout. Returns { resp, data } where data is
+// parsed JSON, or {} if the body was not JSON (e.g. an HTML error page).
+async function hwsPost(path, accessToken, body, headerOverrides = {}) {
+  const resp = await fetch(`${CONFIG.wscHost}${path}`, {
+    method: "POST",
+    headers: hondaHeaders(accessToken, headerOverrides),
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+  });
+  const text = await resp.text();
+  let data = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    debug(`Non-JSON response from ${path} (HTTP ${resp.status}): ${text.substring(0, 200)}`);
+  }
+  return { resp, data };
+}
+
+const errorMessage = (resp, data) =>
+  data.responseBody?.errorMessage || data.status || resp.statusText;
+
+// Send a single async vehicle command and return its cigServiceRequestId.
+async function sendCommand(label, path, accessToken, body) {
+  const { resp, data } = await hwsPost(path, accessToken, body);
+
+  if (resp.status === 400) {
+    throw new Error(`${label} failed: ${data.responseBody?.errorMessage || "Bad request"}`);
+  }
+  if (resp.ok && (data.status === "IN_PROGRESS" || data.status === "success")) {
+    const reqId = data.responseBody?.cigServiceRequestId;
+    debug(`${label} request ID: ${reqId}`);
+    return reqId;
+  }
+  throw new Error(`${label} failed (HTTP ${resp.status}): ${errorMessage(resp, data)}`);
+}
+
+async function retry(label, maxRetries, retryDelay, cancelSignal, fn) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    if (cancelSignal?.cancelled) return null;
+    try {
+      return await fn();
+    } catch (err) {
+      log(`${label} attempt ${attempt}/${maxRetries} failed: ${err.message}`);
+    }
+    if (attempt < maxRetries) {
+      if (cancelSignal?.cancelled) return null;
+      await new Promise((r) => setTimeout(r, retryDelay));
+    }
+  }
+  throw new Error(`${label} failed after ${maxRetries} attempts`);
+}
+
 async function requestDashboard(
   accessToken,
   vin,
   { maxRetries = 5, retryDelay = 5000, cancelSignal = null } = {}
 ) {
   debug("Requesting dashboard data (async)...");
-
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    if (cancelSignal?.cancelled) return null;
-
-    try {
-      const resp = await fetch(`${CONFIG.wscHost}/REST/NGT/CIG/dbd/async`, {
-        method: "POST",
-        headers: hondaHeaders(accessToken, {
-          "hondaHeaderType.messageId": "I-13",
-        }),
-        body: JSON.stringify({
-          device: vin,
-          filters: CONFIG.dashboardFilters,
-        }),
-      });
-
-      const data = await resp.json();
-
-      if (resp.ok && data.status === "success") {
-        debug(`Request ID: ${data.responseBody.cigServiceRequestId}`);
-        return data.responseBody.cigServiceRequestId;
-      }
-
-      const errMsg =
-        data.responseBody?.errorMessage || data.status || resp.statusText;
-      log(
-        `Dashboard request attempt ${attempt}/${maxRetries} failed (HTTP ${resp.status}): ${errMsg}`
-      );
-    } catch (err) {
-      log(
-        `Dashboard request attempt ${attempt}/${maxRetries} error: ${err.message}`
-      );
+  return retry("Dashboard request", maxRetries, retryDelay, cancelSignal, async () => {
+    const { resp, data } = await hwsPost(
+      "/REST/NGT/CIG/dbd/async",
+      accessToken,
+      { device: vin, filters: CONFIG.dashboardFilters },
+      { "hondaHeaderType.messageId": "I-13" }
+    );
+    if (resp.ok && data.status === "success") {
+      debug(`Request ID: ${data.responseBody.cigServiceRequestId}`);
+      return data.responseBody.cigServiceRequestId;
     }
-
-    if (attempt < maxRetries) {
-      if (cancelSignal?.cancelled) return null;
-      await new Promise((r) => setTimeout(r, retryDelay));
-    }
-  }
-
-  throw new Error(`Dashboard request failed after ${maxRetries} attempts`);
+    throw new Error(`HTTP ${resp.status}: ${errorMessage(resp, data)}`);
+  });
 }
 
 async function requestSetTargetChargeLevel(
@@ -203,246 +230,71 @@ async function requestSetTargetChargeLevel(
   { maxRetries = 3, retryDelay = 5000 } = {}
 ) {
   log(`Requesting target charge level set to ${level}%...`);
-
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      const resp = await fetch(
-        `${CONFIG.wscHost}/REST/NGT/TargetChargeLevel/1.0`,
-        {
-          method: "POST",
-          headers: hondaHeaders(accessToken),
-          body: JSON.stringify({
-            device: vin,
-            targetChargeLevel: level,
-          }),
-        }
-      );
-
-      const data = await resp.json();
-
-      if (
-        resp.ok &&
-        (data.status === "IN_PROGRESS" || data.status === "success")
-      ) {
-        const reqId = data.responseBody?.cigServiceRequestId;
-        debug(`Set target charge request ID: ${reqId}`);
-        return reqId;
-      }
-
-      const errMsg =
-        data.responseBody?.errorMessage || data.status || resp.statusText;
-      log(
-        `Set target charge attempt ${attempt}/${maxRetries} failed (HTTP ${resp.status}): ${errMsg}`
-      );
-    } catch (err) {
-      log(
-        `Set target charge attempt ${attempt}/${maxRetries} error: ${err.message}`
-      );
-    }
-
-    if (attempt < maxRetries) {
-      await new Promise((r) => setTimeout(r, retryDelay));
-    }
-  }
-
-  throw new Error(
-    `Set target charge level failed after ${maxRetries} attempts`
+  return retry("Set target charge", maxRetries, retryDelay, null, () =>
+    sendCommand("Set target charge", "/REST/NGT/TargetChargeLevel/1.0", accessToken, {
+      device: vin,
+      targetChargeLevel: level,
+    })
   );
+}
+
+function climateBody(vin, pin, temperature, on) {
+  return {
+    device: vin,
+    extend: false,
+    pin,
+    vehicleControl: {
+      acSetting: {
+        acDefSetting: on ? "autoOn" : "autoOff",
+        acTempVal: String(temperature),
+      },
+    },
+  };
 }
 
 async function requestStartClimate(accessToken, vin, pin, temperature) {
   log(`Requesting climate start (${temperature}°F)...`);
-
-  const resp = await fetch(`${CONFIG.wscHost}/REST/NGT/CIG/eng/async/srt`, {
-    method: "POST",
-    headers: hondaHeaders(accessToken),
-    body: JSON.stringify({
-      device: vin,
-      extend: false,
-      pin,
-      vehicleControl: {
-        acSetting: {
-          acDefSetting: "autoOn",
-          acTempVal: String(temperature),
-        },
-      },
-    }),
-  });
-
-  const data = await resp.json();
-
-  if (resp.status === 400) {
-    const errMsg = data.responseBody?.errorMessage || "Bad request";
-    throw new Error(`Climate start failed: ${errMsg}`);
-  }
-
-  if (resp.ok && (data.status === "IN_PROGRESS" || data.status === "success")) {
-    const reqId = data.responseBody?.cigServiceRequestId;
-    debug(`Climate start request ID: ${reqId}`);
-    return reqId;
-  }
-
-  const errMsg =
-    data.responseBody?.errorMessage || data.status || resp.statusText;
-  throw new Error(`Climate start failed (HTTP ${resp.status}): ${errMsg}`);
+  return sendCommand("Climate start", "/REST/NGT/CIG/eng/async/srt", accessToken,
+    climateBody(vin, pin, temperature, true));
 }
 
 async function requestStopClimate(accessToken, vin, pin, temperature) {
-  log(`Requesting climate stop...`);
-
-  const resp = await fetch(`${CONFIG.wscHost}/REST/NGT/CIG/eng/async/sop`, {
-    method: "POST",
-    headers: hondaHeaders(accessToken),
-    body: JSON.stringify({
-      device: vin,
-      extend: false,
-      pin,
-      vehicleControl: {
-        acSetting: {
-          acDefSetting: "autoOff",
-          acTempVal: String(temperature),
-        },
-      },
-    }),
-  });
-
-  const data = await resp.json();
-
-  if (resp.status === 400) {
-    const errMsg = data.responseBody?.errorMessage || "Bad request";
-    throw new Error(`Climate stop failed: ${errMsg}`);
-  }
-
-  if (resp.ok && (data.status === "IN_PROGRESS" || data.status === "success")) {
-    const reqId = data.responseBody?.cigServiceRequestId;
-    debug(`Climate stop request ID: ${reqId}`);
-    return reqId;
-  }
-
-  const errMsg =
-    data.responseBody?.errorMessage || data.status || resp.statusText;
-  throw new Error(`Climate stop failed (HTTP ${resp.status}): ${errMsg}`);
+  log("Requesting climate stop...");
+  return sendCommand("Climate stop", "/REST/NGT/CIG/eng/async/sop", accessToken,
+    climateBody(vin, pin, temperature, false));
 }
 
 async function requestLockDoors(accessToken, vin, pin) {
   log("Requesting door lock...");
-
-  const resp = await fetch(`${CONFIG.wscHost}/REST/NGT/CIG/lk/async/alk`, {
-    method: "POST",
-    headers: hondaHeaders(accessToken),
-    body: JSON.stringify({
-      delay: { unit: "Minutes", value: 2 },
-      device: vin,
-      pin,
-    }),
+  return sendCommand("Door lock", "/REST/NGT/CIG/lk/async/alk", accessToken, {
+    delay: { unit: "Minutes", value: 2 },
+    device: vin,
+    pin,
   });
-
-  const data = await resp.json();
-
-  if (resp.status === 400) {
-    const errMsg = data.responseBody?.errorMessage || "Bad request";
-    throw new Error(`Door lock failed: ${errMsg}`);
-  }
-
-  if (resp.ok && (data.status === "IN_PROGRESS" || data.status === "success")) {
-    const reqId = data.responseBody?.cigServiceRequestId;
-    debug(`Door lock request ID: ${reqId}`);
-    return reqId;
-  }
-
-  const errMsg =
-    data.responseBody?.errorMessage || data.status || resp.statusText;
-  throw new Error(`Door lock failed (HTTP ${resp.status}): ${errMsg}`);
 }
 
 async function requestUnlockDoors(accessToken, vin, pin) {
   log("Requesting door unlock...");
-
-  const resp = await fetch(`${CONFIG.wscHost}/REST/NGT/CIG/lk/async/dulk`, {
-    method: "POST",
-    headers: hondaHeaders(accessToken),
-    body: JSON.stringify({
-      device: vin,
-      pin,
-    }),
+  return sendCommand("Door unlock", "/REST/NGT/CIG/lk/async/dulk", accessToken, {
+    device: vin,
+    pin,
   });
-
-  const data = await resp.json();
-
-  if (resp.status === 400) {
-    const errMsg = data.responseBody?.errorMessage || "Bad request";
-    throw new Error(`Door unlock failed: ${errMsg}`);
-  }
-
-  if (resp.ok && (data.status === "IN_PROGRESS" || data.status === "success")) {
-    const reqId = data.responseBody?.cigServiceRequestId;
-    debug(`Door unlock request ID: ${reqId}`);
-    return reqId;
-  }
-
-  const errMsg =
-    data.responseBody?.errorMessage || data.status || resp.statusText;
-  throw new Error(`Door unlock failed (HTTP ${resp.status}): ${errMsg}`);
 }
 
 async function requestStopCharging(accessToken, vin) {
   log("Requesting stop charging...");
-
-  const resp = await fetch(`${CONFIG.wscHost}/REST/NGT/ManageCharge/1.0`, {
-    method: "POST",
-    headers: hondaHeaders(accessToken),
-    body: JSON.stringify({
-      command: "stopFastCharge",
-      device: vin,
-    }),
+  return sendCommand("Stop charging", "/REST/NGT/ManageCharge/1.0", accessToken, {
+    command: "stopFastCharge",
+    device: vin,
   });
-
-  const data = await resp.json();
-
-  if (resp.status === 400) {
-    const errMsg = data.responseBody?.errorMessage || "Bad request";
-    throw new Error(`Stop charging failed: ${errMsg}`);
-  }
-
-  if (resp.ok && (data.status === "IN_PROGRESS" || data.status === "success")) {
-    const reqId = data.responseBody?.cigServiceRequestId;
-    debug(`Stop charging request ID: ${reqId}`);
-    return reqId;
-  }
-
-  const errMsg =
-    data.responseBody?.errorMessage || data.status || resp.statusText;
-  throw new Error(`Stop charging failed (HTTP ${resp.status}): ${errMsg}`);
 }
 
 async function requestLocateVehicle(accessToken, vin, pin) {
   log("Requesting vehicle location...");
-
-  const resp = await fetch(`${CONFIG.wscHost}/REST/NGT/CIG/cfl/async`, {
-    method: "POST",
-    headers: hondaHeaders(accessToken),
-    body: JSON.stringify({
-      device: vin,
-      pin,
-    }),
+  return sendCommand("Locate vehicle", "/REST/NGT/CIG/cfl/async", accessToken, {
+    device: vin,
+    pin,
   });
-
-  const data = await resp.json();
-
-  if (resp.status === 400) {
-    const errMsg = data.responseBody?.errorMessage || "Bad request";
-    throw new Error(`Locate vehicle failed: ${errMsg}`);
-  }
-
-  if (resp.ok && (data.status === "IN_PROGRESS" || data.status === "success")) {
-    const reqId = data.responseBody?.cigServiceRequestId;
-    debug(`Locate vehicle request ID: ${reqId}`);
-    return reqId;
-  }
-
-  const errMsg =
-    data.responseBody?.errorMessage || data.status || resp.statusText;
-  throw new Error(`Locate vehicle failed (HTTP ${resp.status}): ${errMsg}`);
 }
 
 module.exports = {

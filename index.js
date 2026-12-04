@@ -20,7 +20,7 @@ const {
   requestDashboard,
 } = require("./src/api");
 const { initAwsMqtt, getAwsClient, extendConnectionDeadline, closeAwsMqtt } = require("./src/aws-mqtt");
-const { connectBroker, publishData } = require("./src/broker");
+const { connectBroker, publishData, readRetained } = require("./src/broker");
 const { parseDashboard, printDashboard } = require("./src/dashboard");
 const { publishDiscovery } = require("./src/discovery");
 const { correctStaleSoc, publishAvailability, publishStates, updateVehicleLocation } = require("./src/states");
@@ -36,7 +36,7 @@ const {
 
 // ─── Poll Cycle ──────────────────────────────────────────────────────────────
 
-async function pollOnce(accessToken, vin) {
+async function pollOnce(getToken, vin) {
   let currentClient = await getAwsClient();
   extendConnectionDeadline(120000); // dashboard timeout (60s) + 60s buffer
 
@@ -93,7 +93,7 @@ async function pollOnce(accessToken, vin) {
   attachHandlers(currentClient);
 
   try {
-    await requestDashboard(accessToken, vin, { cancelSignal });
+    await requestDashboard(getToken(), vin, { cancelSignal });
   } catch (err) {
     cancelSignal.cancelled = true;
     clearTimeout(dashTimeout);
@@ -122,7 +122,7 @@ async function pollOnce(accessToken, vin) {
 
     debug("Re-requesting dashboard...");
     try {
-      await requestDashboard(accessToken, vin, {
+      await requestDashboard(getToken(), vin, {
         maxRetries: 2,
         retryDelay: 3000,
         cancelSignal,
@@ -149,6 +149,9 @@ async function main() {
   const mqttUrl = process.env.MQTT_URL;
   const pin = process.env.HWS_PIN || null;
   const pollInterval = Math.max(parseInt(process.env.POLL_INTERVAL, 10) || 900, 900);
+  const estimateSoc = ["true", "1", "yes"].includes(
+    (process.env.ESTIMATE_SOC || "").toLowerCase()
+  );
 
   if (!username || !password) {
     console.log(`
@@ -158,12 +161,14 @@ Usage:
   node index.js <email> <password> [vin]
 
 Environment variables:
-  HWS USERNAME         Honda Web Services email (required)
-  PASSWORD         Honda Web Services password (required)
-  HWS PIN              Vehicle PIN for climate commands (optional)
+  HWS_USERNAME     Honda/Acura account email (required)
+  HWS_PASSWORD     Honda/Acura account password (required)
+  HWS_PIN          Account PIN for remote commands (optional)
+  VIN              Vehicle VIN (optional, defaults to first vehicle)
   MQTT_URL         MQTT broker URL (required)
                    e.g. mqtt://user:pass@192.168.1.100:1883
   POLL_INTERVAL    Seconds between polls (minimum/default: 900 = 15 min)
+  ESTIMATE_SOC     Correct stale SOC using range (true/false, default: false)
   DEBUG            Enable debug logging (true/false, default: false)
 
 Docker:
@@ -182,6 +187,7 @@ Docker:
   const { version } = require("./package.json");
   log(`HOnStar MQTT Gateway v${version} starting...`);
   log(`Poll interval: ${pollInterval}s`);
+  log(`Stale SOC estimation: ${estimateSoc ? "enabled" : "disabled"}`);
 
   // State
   let brokerClient = null;
@@ -193,6 +199,7 @@ Docker:
   let shuttingDown = false;
   const activeOps = new Set();
   let reauthPromise = null;
+  const getToken = () => accessToken;
   let pendingChargeLevel = null;
   let lastReportedTargetLevel = null;
   let optimisticTargetLevel = null;
@@ -286,10 +293,10 @@ Docker:
 
     log("Starting poll cycle...");
     try {
-      const dashboard = await pollOnce(accessToken, vin);
+      const dashboard = await pollOnce(getToken, vin);
       if (dashboard) {
         consecutiveFailures = 0;
-        correctStaleSoc(dashboard);
+        if (estimateSoc) correctStaleSoc(dashboard);
         printDashboard(dashboard, { climateTemp });
         publishData(brokerClient, vin, dashboard);
         publishStates(brokerClient, vin, dashboard, vehicle);
@@ -375,7 +382,9 @@ Docker:
     while (!shuttingDown) {
       try {
         await authenticate();
-        brokerClient = await connectBroker(mqttUrl);
+        brokerClient = await connectBroker(mqttUrl, {
+          willTopic: `honstar-mqtt/${vin}/available`,
+        });
         break;
       } catch (err) {
         log(`Startup error: ${err.message}`);
@@ -422,6 +431,16 @@ Docker:
         log("Listening for commands");
       }
     });
+
+    // Restore the last climate temperature (retained on our own state topic)
+    const savedTemp = parseInt(
+      await readRetained(brokerClient, `honstar-mqtt/${vin}/ev_climate_temperature/state`),
+      10
+    );
+    if (savedTemp >= 60 && savedTemp <= 90) {
+      climateTemp = savedTemp;
+      log(`Restored climate temperature: ${climateTemp}°F`);
+    }
 
     // Publish initial climate state
     const mqttOpts = { retain: true, qos: 1 };
@@ -605,7 +624,7 @@ Docker:
       log(`Optimistically set target charge level state to ${value}%`);
 
       try {
-        await setTargetChargeLevel(accessToken, vin, value);
+        await setTargetChargeLevel(getToken, vin, value);
 
         // Command accepted — enter optimistic mode for 15 minutes
         optimisticTargetLevel = value;
@@ -652,7 +671,7 @@ Docker:
 
       try {
         if (cmd === "ON") {
-          await startClimate(accessToken, vin, pin, climateTemp);
+          await startClimate(getToken, vin, pin, climateTemp);
           climateMode = "auto";
 
           // Auto-off after 60 minutes (max preconditioning duration)
@@ -664,7 +683,7 @@ Docker:
             log("Climate preconditioning auto-off after 60 minutes");
           }, 60 * 60 * 1000);
         } else {
-          await stopClimate(accessToken, vin, pin, climateTemp);
+          await stopClimate(getToken, vin, pin, climateTemp);
           climateMode = "off";
           if (climateOffTimer) {
             clearTimeout(climateOffTimer);
@@ -710,9 +729,9 @@ Docker:
 
       try {
         if (cmd === "LOCK") {
-          await lockDoors(accessToken, vin, pin);
+          await lockDoors(getToken, vin, pin);
         } else {
-          await unlockDoors(accessToken, vin, pin);
+          await unlockDoors(getToken, vin, pin);
         }
 
         // Command succeeded, publish final state then revert to unknown after 2 min
@@ -747,7 +766,7 @@ Docker:
       activeOps.add('stopCharging');
 
       try {
-        await stopCharging(accessToken, vin);
+        await stopCharging(getToken, vin);
       } catch (err) {
         log(`Stop charging command failed: ${err.message}`);
         await handleReauth(err.message);
@@ -762,7 +781,7 @@ Docker:
       lastLocateTime = Date.now();
 
       try {
-        const result = await locateVehicle(accessToken, vin, pin);
+        const result = await locateVehicle(getToken, vin, pin);
 
         if (result?.gpsData?.coordinate) {
           const gps = result.gpsData.coordinate;

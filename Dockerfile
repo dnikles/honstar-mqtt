@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM node:jod-alpine AS builder
+FROM node:jod-alpine AS builder
 
 WORKDIR /app
 
@@ -69,10 +69,9 @@ LABEL \
     io.hass.name="HOnStar MQTT" \
     io.hass.description="MQTT Bridge for Honda/Acura EVs based on the GM BEV3 platform" \
     io.hass.type="addon" \
-    io.hass.version="1.3.0" \
     org.opencontainers.image.title="HOnStar MQTT" \
     org.opencontainers.image.description="MQTT Bridge for Honda/Acura EVs based on the GM BEV3 platform" \
-    org.opencontainers.image.source="https://github.com/tsightler/honstar-mqtt" \
+    org.opencontainers.image.source="https://github.com/YOUR_GITHUB_USERNAME/honstar-mqtt" \
     org.opencontainers.image.licenses="MIT"
 
 # s6-overlay entrypoint

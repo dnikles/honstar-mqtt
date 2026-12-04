@@ -1,6 +1,5 @@
-> [!WARNING]
-> **This project is no longer maintained.**\
-> As I no longer own an Acura ZDX and have no way to test this code, no further updates, bug fixes, or security patches will be provided.
+> [!NOTE]
+> This is a community fork of [tsightler/honstar-mqtt](https://github.com/tsightler/honstar-mqtt), which was archived after its author sold their vehicle. Thanks to @tsightler for the original work. See [CHANGELOG.md](CHANGELOG.md) for what changed in the fork.
 
 # HOnStar MQTT Gateway
 
@@ -31,6 +30,9 @@ The time is estimated by the vehicle and returned via the API, it should match t
 
 The estimated charge rate is not provided by the API but is calculated based on current SOC, target SOC, and estimated charge completion time.  Since polling only happens every 15 minutes, and completion time is also accurate to only 15 minutes, this number will never be 100% accurate, but it attempts to use varous hueristics to improve the accuracy.
 
+### Estimated SOC (optional)
+The vehicle sometimes reports a stale state of charge. With `estimate_soc` (add-on) / `ESTIMATE_SOC=true` (Docker), the gateway compares the reported SOC to one estimated from current range and projected range at target, and publishes the estimate when they differ by more than 3%. It is off by default.
+
 ### Locks
 The API does not return real-time lock state, if you lock the vehicle with the API and someone unlocks it with the keyfob, the unlock state will not be reflected in the app.  Because of this, the Home Assistant lock will only show the lock/unlock state for a few minutes immediately after sending the command, it will then revert to unknown state.  This makes it work easier with voice assistants since you can always tell it to lock/unlock as some devices will not resend the lock/unlock command if it thinks the device is already locked/unlocked.
 
@@ -45,7 +47,7 @@ Vehicle location is automatically updated on startup and whenever the polling lo
 2. Click the **three-dot menu** (top right) and select **Repositories**
 3. Add this repository URL:
    ```
-   https://github.com/tsightler/honstar-mqtt
+   https://github.com/YOUR_GITHUB_USERNAME/honstar-mqtt
    ```
 4. Find **HOnStar MQTT** in the add-on store and click **Install**
 5. Go to the addon **Configuration** tab and fill in your settings:
@@ -55,14 +57,20 @@ Vehicle location is automatically updated on startup and whenever the polling lo
    - **vin** — Your vehicle's VIN (optional, defaults to first vehicle)
    - **mqtt_url** — MQTT broker URL (leave default to auto-discover from the Mosquitto addon)
    - **poll_interval** — Seconds between vehicle polls (minimum/default: 900)
+   - **estimate_soc** — Correct stale SOC readings using range (default: false)
    - **debug** — Enable debug logging (default: false)
 6. Click **Start**
 
 The addon will automatically connect to your MQTT broker and create Home Assistant entities via MQTT discovery.
 
+Home Assistant builds the add-on from this repository's source when you install or update it, so the first install takes a few minutes. To update, bump `version` in `config.yaml`, push, then click **Check for updates** in the add-on store.
+
 ### Docker
 
+Build the image from this repository, then run it:
+
 ```bash
+docker build -t honstar-mqtt .
 docker run -d \
   --name honstar-mqtt \
   --restart unless-stopped \
@@ -73,23 +81,21 @@ docker run -d \
   -e MQTT_URL="mqtt://user:password@mqtt-broker:1883" \
   -e POLL_INTERVAL=900 \
   -e DEBUG=false \
-  ghcr.io/tsightler/honstar-mqtt-amd64
+  honstar-mqtt
 ```
-
-Replace `amd64` with your architecture (`aarch64`, `armv7`, `armhf`) if needed.
 
 #### Docker Compose
 
 ```yaml
 services:
   honstar-mqtt:
-    image: ghcr.io/tsightler/honstar-mqtt-amd64
+    build: .
     container_name: honstar-mqtt
     restart: unless-stopped
     environment:
-      - USERNAME=your@email.com
-      - PASSWORD=yourpassword
-      - PIN=1234
+      - HWS_USERNAME=your@email.com
+      - HWS_PASSWORD=yourpassword
+      - HWS_PIN=1234
       - VIN=YOUR_VIN
       - MQTT_URL=mqtt://user:password@mqtt-broker:1883
       - POLL_INTERVAL=900
@@ -131,6 +137,7 @@ node index.js
 | `VIN` | No | Vehicle VIN (defaults to first vehicle on account) |
 | `MQTT_URL` | Yes | MQTT broker URL (e.g. `mqtt://user:pass@host:1883`) |
 | `POLL_INTERVAL` | No | Seconds between polls (minimum/default: 900) |
+| `ESTIMATE_SOC` | No | Correct stale SOC using range (default: false) |
 | `DEBUG` | No | Enable debug logging (default: false) |
 
 ## Home Assistant Entities
@@ -140,6 +147,7 @@ Once running, the following entities are automatically created via MQTT discover
 | Entity | Type | Description |
 |--------|------|-------------|
 | EV Battery Level | Sensor | State of charge (%) |
+| Stop Charging | Button | Stop an active charge session |
 | EV Range | Sensor | Estimated range (mi) |
 | Odometer | Sensor | Total odometer (mi) |
 | EV Charge State | Binary Sensor | Charging or not |
@@ -151,7 +159,7 @@ Once running, the following entities are automatically created via MQTT discover
 | Location | Device Tracker | Vehicle GPS location |
 | Update Location | Button | Trigger on-demand location update |
 | Climate Preconditioning | Switch | Start/stop cabin preconditioning |
-| Climate Temperature | Number | Preconditioning target temp (60-90°F) |
+| Climate Temperature | Number | Preconditioning target temp (60-90°F, remembered across restarts) |
 | Tire Pressure (x4) | Sensor | Individual tire pressures (psi) |
 
 ## How It Works

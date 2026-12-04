@@ -113,7 +113,6 @@ function publishDiscovery(brokerClient, vin, vehicle) {
   // Door lock
   pub("lock", "door_lock", {
     name: "Door Lock",
-    icon: "mdi:car-door-lock",
     state_topic: `honstar-mqtt/${vin}/door_lock/state`,
     command_topic: `honstar-mqtt/${vin}/door_lock/set`,
     state_locked: "LOCKED",
