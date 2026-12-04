@@ -42,14 +42,15 @@ Vehicle location is automatically updated on startup and whenever the polling lo
 
 ### Home Assistant Addon
 
-1. In Home Assistant, go to **Settings > Apps > Install App**
-2. Click the **three-dot menu** (top right) and select **Repositories**
-3. Add this repository URL:
+[![Add repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdnikles%2Fhonstar-mqtt)
+[![Open the add-on in your Home Assistant](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=406e5f2b_honstar-mqtt&repository_url=https%3A%2F%2Fgithub.com%2Fdnikles%2Fhonstar-mqtt)
+
+1. Click the first button above to add this repository to your Home Assistant. Or add it by hand: go to **Settings > Apps > Install App**, open the **three-dot menu** (top right), select **Repositories**, and add:
    ```
    https://github.com/dnikles/honstar-mqtt
    ```
-4. Find **HOnStar MQTT** in the add-on store and click **Install**
-5. Go to the addon **Configuration** tab and fill in your settings:
+2. Click the second button to open **HOnStar MQTT** (or find it in the add-on store) and click **Install**
+3. Go to the addon **Configuration** tab and fill in your settings:
    - **hws_email** — Your Honda/Acura account email
    - **hws_password** — Your Honda/Acura account password
    - **hws_pin** — Your account PIN (required for climate preconditioning)
@@ -57,7 +58,7 @@ Vehicle location is automatically updated on startup and whenever the polling lo
    - **mqtt_url** — MQTT broker URL (leave default to auto-discover from the Mosquitto addon)
    - **poll_interval** — Seconds between vehicle polls (minimum/default: 900)
    - **debug** — Enable debug logging (default: false)
-6. Click **Start**
+4. Click **Start**
 
 The addon will automatically connect to your MQTT broker and create Home Assistant entities via MQTT discovery.
 
