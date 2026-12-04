@@ -1,4 +1,4 @@
-const { log } = require("./config");
+const { log, debug } = require("./config");
 
 // Parse a numeric API value ("240", 32) to a number; null if absent or not numeric
 function toNumber(v) {
@@ -15,6 +15,15 @@ function parseDashboard(payload) {
 
     const rb = reported.responseBody;
     if (!rb) return null;
+
+    // Debug: show which data blocks the car sent, and the full contents of any
+    // charging/power related ones, to help map fields that vary by vehicle.
+    debug(`Dashboard keys: ${Object.keys(rb).join(", ")}`);
+    for (const [key, value] of Object.entries(rb)) {
+      if (/volt|amp|power|charg|evStatus/i.test(key)) {
+        debug(`Dashboard ${key}: ${JSON.stringify(value)}`);
+      }
+    }
 
     const result = {
       timestamp: rb.timestamp,

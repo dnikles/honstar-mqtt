@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.3.1] - 2026-12-04
+
+### Added
+- Debug logging of the dashboard's data blocks and the raw contents of charging-related ones, to map charging voltage/current fields that differ between vehicles
+
 ## [2.3.0] - 2026-12-04
 
 ### Added
