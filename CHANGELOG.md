@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.2] - 2026-12-07
+
+### Fixed
+- Climate switch turned back on after its 60-minute session ended, because Honda keeps reporting "ON" for a while afterwards. An "ON" whose start time is more than 60 minutes old is now treated as off
+- Climate started from the Honda app now turns the switch off when its 60-minute session ends, counted from the real start time
+
 ## [2.4.1] - 2026-12-04
 
 ### Removed

@@ -24,6 +24,7 @@ const { initAwsMqtt, getAwsClient, extendConnectionDeadline, closeAwsMqtt } = re
 const { connectBroker, publishData, readRetained } = require("./src/broker");
 const { parseDashboard, printDashboard } = require("./src/dashboard");
 const { publishDiscovery } = require("./src/discovery");
+const { interpretClimateStatus, CLIMATE_MAX_MS } = require("./src/climate");
 const { publishAvailability, publishStates, updateVehicleLocation } = require("./src/states");
 const {
   setTargetChargeLevel,
@@ -286,30 +287,42 @@ Docker:
     return reauthPromise;
   }
 
+  // Turn the climate switch off when the 60-minute session limit is reached
+  function scheduleClimateAutoOff(ms) {
+    if (climateOffTimer) clearTimeout(climateOffTimer);
+    climateOffTimer = setTimeout(() => {
+      climateMode = "off";
+      climateOffTimer = null;
+      brokerClient.publish(`honstar-mqtt/${vin}/ev_climate/state`, "OFF", { retain: true, qos: 1 });
+      log("Climate preconditioning auto-off after 60 minutes");
+    }, ms);
+  }
+
   // Sync the climate switch with Honda's reported status, so climate started
   // from the Honda app (or ending on its own) shows up in Home Assistant.
-  const CLIMATE_ON = ["ON", "ACTIVE", "RUNNING", "STARTED"];
-  const CLIMATE_OFF = ["OFF", "INACTIVE", "STOPPED"];
   async function refreshClimateStatus() {
     try {
-      const raw = await getClimateStatus(accessToken, vin);
-      if (raw == null) return;
-      const status = String(raw).toUpperCase();
-      if (status !== lastClimateStatusRaw) {
-        log(`Climate status reported by Honda: ${raw}`);
-        lastClimateStatusRaw = status;
+      const { status, startTime } = await getClimateStatus(accessToken, vin);
+      if (status == null) return;
+      const statusKey = `${status}|${startTime}`;
+      if (statusKey !== lastClimateStatusRaw) {
+        log(`Climate status reported by Honda: ${status} (started ${startTime || "unknown"})`);
+        lastClimateStatusRaw = statusKey;
       }
-      const on = CLIMATE_ON.includes(status);
-      if (!on && !CLIMATE_OFF.includes(status)) return; // unrecognized value: leave as-is
+      const { on, remainingMs, reason } = interpretClimateStatus(status, startTime, Date.now());
+      if (on === null) return; // unrecognized value: leave as-is
 
       // Don't override a command sent in the last 5 minutes; the status may lag
       if (activeOps.has("climate") || Date.now() - lastClimateCmdTime < 5 * 60 * 1000) return;
 
       const newMode = on ? "auto" : "off";
       if (newMode === climateMode) return;
-      log(`Climate is ${on ? "on" : "off"} per Honda; updating switch`);
+      log(`Climate is ${on ? "on" : "off"} per Honda (${reason}); updating switch`);
       climateMode = newMode;
-      if (!on && climateOffTimer) {
+      if (on) {
+        // e.g. started from the Honda app: turn off when its session ends
+        if (remainingMs != null) scheduleClimateAutoOff(remainingMs);
+      } else if (climateOffTimer) {
         clearTimeout(climateOffTimer);
         climateOffTimer = null;
       }
@@ -738,13 +751,7 @@ Docker:
           climateMode = "auto";
 
           // Auto-off after 60 minutes (max preconditioning duration)
-          if (climateOffTimer) clearTimeout(climateOffTimer);
-          climateOffTimer = setTimeout(() => {
-            climateMode = "off";
-            climateOffTimer = null;
-            brokerClient.publish(climateStateTopic, "OFF", mqttOpts);
-            log("Climate preconditioning auto-off after 60 minutes");
-          }, 60 * 60 * 1000);
+          scheduleClimateAutoOff(CLIMATE_MAX_MS);
         } else {
           await stopClimate(getToken, vin, pin, climateTemp);
           climateMode = "off";

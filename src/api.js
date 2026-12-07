@@ -150,13 +150,14 @@ async function getCigToken(accessToken, hidasIdent, vin) {
 const HTTP_TIMEOUT_MS = 30000;
 
 // Current cabin climate status as Honda's servers know it.
-// Returns the raw status string (e.g. "OFF"), or null if not present.
+// Returns { status, startTime } (e.g. { status: "OFF", startTime: "2026-12-06T15:08:48.087+0000" }).
 async function getClimateStatus(accessToken, vin) {
   const data = await request(`${CONFIG.wscHost}/REST/NGT/getClimateStatus/1.0/${vin}`, {
     headers: hondaHeaders(accessToken, { "hondaHeaderType.messageId": uuidv4() }),
   });
   debug(`Climate status response: ${JSON.stringify(data)}`);
-  return data?.climateStatus ?? data?.responseBody?.climateStatus ?? null;
+  const body = data?.climateStatus != null ? data : data?.responseBody;
+  return { status: body?.climateStatus ?? null, startTime: body?.climateStartTime ?? null };
 }
 
 // POST to an HWS endpoint with a timeout. Returns { resp, data } where data is
