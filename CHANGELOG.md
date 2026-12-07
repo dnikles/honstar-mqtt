@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.0] - 2026-12-07
+
+### Added
+- Target Charge Level attributes `applies_to` (Home/Away), `home_target`, and `away_target`. With location-based charging the vehicle keeps separate home and away targets, reports only the one for where it is, and a set command changes only that one. Known values are kept across restarts
+
+### Changed
+- A newly set target is no longer shown in place of the reported one after the car moves between home and away, since a different target then applies
+
 ## [2.4.2] - 2026-12-07
 
 ### Fixed

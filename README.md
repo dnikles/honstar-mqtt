@@ -34,6 +34,13 @@ The completion time comes from the vehicle and should match the time shown in th
 
 The vehicle does not report charging power. The estimated charge rate is calculated from the battery capacity, current and target SOC, the vehicle's completion time, and how SOC and range change between polls, with outliers filtered out. Since polling only happens every 15 minutes, and completion time is only accurate to 15 minutes, it will never be exact. For home (AC) charging it adds 5% for charging overhead and is capped at 10.5 kW.
 
+### Home and away charge targets
+With location-based charging on (the vehicle reports this; it's not shown in the Honda app), the vehicle keeps **separate target charge levels for its home location and for everywhere else**:
+
+- **Target Charge Level** shows the target for where the car is right now, so it changes as the car comes and goes.
+- **Setting it changes only the target for the car's current location.** To change both, set it once while the car is home and once while it's away.
+- The entity's attributes show which one applies (`applies_to`: Home/Away) and the last value seen for each (`home_target`, `away_target`). Each fills in once the car has been in that location for two polls.
+
 ### Locks
 The API does not return real-time lock state, if you lock the vehicle with the API and someone unlocks it with the keyfob, the unlock state will not be reflected in the app.  Because of this, the Home Assistant lock only shows the locked/unlocked state for two minutes after sending a command, then reverts to unknown.  This makes it work easier with voice assistants since you can always tell it to lock/unlock as some devices will not resend the lock/unlock command if it thinks the device is already locked/unlocked.
 
@@ -153,7 +160,7 @@ Once running, the following entities are automatically created via MQTT discover
 | Odometer | Sensor | Total odometer (mi) |
 | Charge State | Binary Sensor | Charging or not |
 | Plug State | Binary Sensor | Plugged in or not |
-| Target Charge Level | Number | Settable charge target (50-100%) |
+| Target Charge Level | Number | Settable charge target (50-100%) for the car's current location; attributes show home and away targets |
 | Stop Charging | Button | Stop an active charge session |
 | Estimated Charge Completion | Sensor | Time the charge is expected to finish |
 | Estimated Charge Rate | Sensor | Estimated charging rate (kW) |
@@ -177,6 +184,7 @@ For use outside Home Assistant, everything is under `honstar-mqtt/<VIN>/`:
 - `<entity>/state`: current values (e.g. `ev_battery_level/state`; tire pressures share one JSON topic, `tire_pressure/state`, and location is JSON on `location/state`)
 - `<entity>/set`: commands, e.g. `ev_target_charge_level/set` with `80`, `ev_climate/set` with `ON`/`OFF`, `door_lock/set` with `LOCK`/`UNLOCK`, and `honk_horn/set` with `PRESS`
 - `data`: the full parsed dashboard as JSON after each poll
+- `ev_target_charge_level/attributes`: `{"applies_to": "Home", "home_target": 80, "away_target": 85}`
 - `available`: `true`/`false` (set to `false` automatically if the gateway disconnects unexpectedly)
 - `status`: `online`/`offline`
 

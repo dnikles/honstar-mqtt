@@ -82,6 +82,8 @@ function publishDiscovery(brokerClient, vin, vehicle) {
     icon: "mdi:battery-charging-high",
     state_topic: `honstar-mqtt/${vin}/ev_target_charge_level/state`,
     command_topic: `honstar-mqtt/${vin}/ev_target_charge_level/set`,
+    // applies_to (Home/Away), home_target, away_target
+    json_attributes_topic: `honstar-mqtt/${vin}/ev_target_charge_level/attributes`,
     min: 50,
     max: 100,
     step: 5,

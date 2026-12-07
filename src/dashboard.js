@@ -71,6 +71,14 @@ function parseDashboard(payload) {
       };
     }
 
+    // Whether the car is at its stored home location (selects which target applies)
+    const homeFlag = rb.targetChargeLevelSettings?.vehInHomeLocation?.value;
+    const locInvalid = rb.targetChargeLevelSettings?.vehLocationStatusInvalid?.value;
+    if (homeFlag != null && String(locInvalid).toUpperCase() !== "TRUE") {
+      const v = String(homeFlag).toUpperCase();
+      if (v === "TRUE" || v === "FALSE") result.atHome = v === "TRUE";
+    }
+
     // Estimated range at target charge level
     if (
       rb.targetChargeLevelSettings

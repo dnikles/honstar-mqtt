@@ -25,6 +25,7 @@ const { connectBroker, publishData, readRetained } = require("./src/broker");
 const { parseDashboard, printDashboard } = require("./src/dashboard");
 const { publishDiscovery } = require("./src/discovery");
 const { interpretClimateStatus, CLIMATE_MAX_MS } = require("./src/climate");
+const { updateTargets, recordSetTarget, targetAttributes, restoreTargets } = require("./src/targets");
 const { publishAvailability, publishStates, updateVehicleLocation } = require("./src/states");
 const {
   setTargetChargeLevel,
@@ -202,6 +203,8 @@ Docker:
   let lastReportedTargetLevel = null;
   let optimisticTargetLevel = null;
   let optimisticExpiry = 0;
+  let optimisticAtHome = null; // where the car was when the optimistic value was set
+  let targets = { home: null, away: null, lastAtHome: null };
   let climateMode = "off";
   let climateTemp = 72;
   let climateOffTimer = null;
@@ -335,6 +338,14 @@ Docker:
     }
   }
 
+  function publishTargetAttributes() {
+    brokerClient.publish(
+      `honstar-mqtt/${vin}/ev_target_charge_level/attributes`,
+      JSON.stringify(targetAttributes(targets)),
+      { retain: true, qos: 1 }
+    );
+  }
+
   // Single poll + publish cycle
   async function poll() {
     if (shuttingDown) return;
@@ -349,9 +360,29 @@ Docker:
         publishStates(brokerClient, vin, dashboard, vehicle);
         publishAvailability(brokerClient, vin, true);
 
+        // Track home/away targets (see src/targets.js)
+        targets = updateTargets(targets, {
+          atHome: dashboard.atHome ?? null,
+          target: dashboard.chargeSettings?.targetLevel ?? null,
+        });
+        publishTargetAttributes();
+
         // Handle target charge level with optimistic mode awareness
         if (dashboard.chargeSettings?.targetLevel != null) {
           const dashLevel = dashboard.chargeSettings.targetLevel;
+
+          // If the car changed between home and away since the value was set,
+          // a different target now applies, so drop the optimistic value
+          if (
+            optimisticTargetLevel != null &&
+            dashboard.atHome != null &&
+            optimisticAtHome != null &&
+            dashboard.atHome !== optimisticAtHome
+          ) {
+            log(`Car is now ${dashboard.atHome ? "home" : "away"}; showing that location's target (${dashLevel}%)`);
+            optimisticTargetLevel = null;
+            optimisticExpiry = 0;
+          }
 
           if (optimisticTargetLevel != null) {
             if (dashLevel === optimisticTargetLevel) {
@@ -486,6 +517,13 @@ Docker:
         log("Listening for commands");
       }
     });
+
+    // Restore the last known home/away targets (retained on our own topic)
+    const savedTargets = await readRetained(
+      brokerClient,
+      `honstar-mqtt/${vin}/ev_target_charge_level/attributes`
+    );
+    if (savedTargets) targets = restoreTargets(savedTargets);
 
     // Restore the last climate temperature (retained on our own state topic)
     const savedTemp = parseInt(
@@ -704,6 +742,14 @@ Docker:
         // Command accepted — enter optimistic mode for 15 minutes
         optimisticTargetLevel = value;
         optimisticExpiry = Date.now() + 15 * 60 * 1000;
+        optimisticAtHome = targets.lastAtHome;
+
+        // It changed the target for where the car is now
+        targets = recordSetTarget(targets, value);
+        publishTargetAttributes();
+        if (targets.lastAtHome != null) {
+          log(`Set the ${targets.lastAtHome ? "home" : "away"} target to ${value}%`);
+        }
         log(`Command accepted, optimistic mode active for 15 minutes`);
       } catch (err) {
         log(`Failed to set target charge level: ${err.message}`);
