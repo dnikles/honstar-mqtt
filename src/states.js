@@ -378,7 +378,8 @@ function publishStates(brokerClient, vin, dashboard, vehicle) {
       // Record current SOC as baseline for next charge session
       const soc = parseFloat(dashboard.battery?.stateOfCharge);
       chargeState.preChargeSoc = !isNaN(soc) ? soc : null;
-      brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_complete_time/state`, "", opts);
+      // "None" clears the sensor to unknown; HA rejects an empty timestamp. Credit: tusc's fork
+      brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_complete_time/state`, "None", opts);
       brokerClient.publish(`honstar-mqtt/${vin}/ev_charge_rate/state`, "0", opts);
     }
   }
@@ -431,6 +432,14 @@ function publishStates(brokerClient, vin, dashboard, vehicle) {
       JSON.stringify(tireState),
       opts
     );
+  }
+
+  // When the vehicle data was produced
+  if (dashboard.timestamp) {
+    const t = new Date(dashboard.timestamp);
+    if (!Number.isNaN(t.getTime())) {
+      brokerClient.publish(`honstar-mqtt/${vin}/last_updated/state`, t.toISOString(), opts);
+    }
   }
 
   log("Published HA entity states");

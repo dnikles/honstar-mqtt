@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.6.0] - 2026-12-09
+
+Adopts improvements from other forks of the original project.
+
+### Added
+- Start Charging button: sends the official app's "Start Charge" request, which also sets the charge mode to Charge Now (from jc22zhao's fork)
+- Refresh Now button to poll the vehicle on demand (from tusc's fork)
+- Last Updated sensor showing when the vehicle's data is from (from tusc's fork)
+- Discovery is re-sent when Home Assistant restarts (its `homeassistant/status` birth message) or the broker connection comes back (from tusc's fork)
+- Device classes on range, odometer (distance), tire pressures (pressure), and climate temperature, so Home Assistant can convert units (from tusc's fork)
+
+### Changed
+- The VIN is masked in all log output (e.g. `VIN…0812`), so logs are safer to share (from tusc's fork)
+
+### Fixed
+- Estimated Charge Completion is cleared with `None` instead of an empty payload, which Home Assistant rejected (from tusc's fork)
+- A failed climate command no longer turns the switch back on if the 60-minute auto-off fired while it was running (from avtechtimm's fork)
+
 ## [2.5.0] - 2026-12-07
 
 ### Added

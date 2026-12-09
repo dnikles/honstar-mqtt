@@ -45,13 +45,22 @@ const DEBUG = ["true", "1", "yes"].includes(
   (process.env.DEBUG || "").toLowerCase()
 );
 
+// Mask the VIN in log output, so logs can be shared safely. Credit: tusc's fork.
+const vinMasks = [];
+function setLogVin(vin) {
+  if (!vin || vin.length < 6 || vinMasks.some((m) => m.vin === vin)) return;
+  vinMasks.push({ vin, pattern: new RegExp(vin.replace(/[^A-Za-z0-9]/g, ""), "gi"), mask: `VIN…${vin.slice(-4)}` });
+}
+
 function log(msg) {
   const ts = new Date().toISOString();
-  console.log(`[${ts}] ${msg}`);
+  let text = String(msg);
+  for (const { pattern, mask } of vinMasks) text = text.replace(pattern, mask);
+  console.log(`[${ts}] ${text}`);
 }
 
 function debug(msg) {
   if (DEBUG) log(`[DEBUG] ${msg}`);
 }
 
-module.exports = { CONFIG, log, debug };
+module.exports = { CONFIG, log, debug, setLogVin };

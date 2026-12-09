@@ -34,6 +34,7 @@ const {
   lockDoors,
   unlockDoors,
   stopCharging,
+  startCharging,
   locateVehicle,
   hornLights,
 } = require("./src/commands");
@@ -338,6 +339,31 @@ Docker:
     }
   }
 
+  // Run one poll unless one is already running. Returns false if skipped.
+  let lastPollStart = 0;
+  async function runGuardedPoll() {
+    if (activeOps.has("poll")) return false;
+    activeOps.add("poll");
+    lastPollStart = Date.now();
+    try {
+      await poll();
+    } finally {
+      activeOps.delete("poll");
+    }
+    return true;
+  }
+
+  // Re-send discovery and availability, e.g. after Home Assistant or the
+  // broker restarts and may have lost them. Credit: tusc's fork.
+  function announce(reason) {
+    if (shuttingDown || !brokerClient || !vin) return;
+    log(`Republishing Home Assistant discovery (${reason})`);
+    publishDiscovery(brokerClient, vin, vehicle);
+    publishAvailability(brokerClient, vin, true);
+    brokerClient.publish(`honstar-mqtt/${vin}/status`, "online", { retain: true, qos: 1 });
+    publishTargetAttributes();
+  }
+
   function publishTargetAttributes() {
     brokerClient.publish(
       `honstar-mqtt/${vin}/ev_target_charge_level/attributes`,
@@ -488,12 +514,33 @@ Docker:
       qos: 1,
     });
 
+    // Re-announce when the broker connection comes back (the broker may have
+    // restarted without its retained messages)
+    // (connectBroker already handled the first connect, so this only fires on reconnects)
+    brokerClient.on("connect", () => announce("reconnected to MQTT broker"));
+
+    // Re-announce when Home Assistant restarts: it publishes "online" to
+    // homeassistant/status. Wait a little first, as Home Assistant recommends.
+    const haStatusTopic = "homeassistant/status";
+    let haBirthTimer = null;
+    brokerClient.subscribe(haStatusTopic, { qos: 1 });
+    brokerClient.on("message", (topic, message) => {
+      if (topic !== haStatusTopic || message.toString().trim().toLowerCase() !== "online") return;
+      clearTimeout(haBirthTimer);
+      haBirthTimer = setTimeout(
+        () => announce("Home Assistant came online"),
+        5000 + Math.round(Math.random() * 10000)
+      );
+    });
+
     // Subscribe to command topics
     const setChargeTopic = `honstar-mqtt/${vin}/ev_target_charge_level/set`;
     const climateModeTopic = `honstar-mqtt/${vin}/ev_climate/set`;
     const climateTempTopic = `honstar-mqtt/${vin}/ev_climate_temperature/set`;
     const lockTopic = `honstar-mqtt/${vin}/door_lock/set`;
     const stopChargingTopic = `honstar-mqtt/${vin}/stop_charging/set`;
+    const startChargingTopic = `honstar-mqtt/${vin}/start_charging/set`;
+    const refreshTopic = `honstar-mqtt/${vin}/refresh/set`;
     const locateTopic = `honstar-mqtt/${vin}/locate/set`;
     const hornLightTopics = {
       [`honstar-mqtt/${vin}/flash_lights/set`]: "lgt",
@@ -507,6 +554,8 @@ Docker:
       climateTempTopic,
       lockTopic,
       stopChargingTopic,
+      startChargingTopic,
+      refreshTopic,
       locateTopic,
       ...Object.keys(hornLightTopics),
     ];
@@ -617,6 +666,36 @@ Docker:
         }
 
         executeStopChargingCmd();
+        return;
+      }
+
+      // ── Refresh now ──
+      if (topic === refreshTopic) {
+        if (message.toString().toUpperCase() !== "PRESS") return;
+        if (activeOps.has("poll")) {
+          log("Refresh ignored: a poll is already in progress");
+          return;
+        }
+        if (Date.now() - lastPollStart < 60 * 1000) {
+          log("Refresh ignored: last poll was under a minute ago");
+          return;
+        }
+        log("Refresh requested");
+        runGuardedPoll().then(() => processPendingCommands());
+        return;
+      }
+
+      // ── Start charging ──
+      if (topic === startChargingTopic) {
+        if (message.toString().toUpperCase() !== "PRESS") {
+          log(`Invalid start charging command: ${message.toString()}`);
+          return;
+        }
+        if (activeOps.has("startCharging")) {
+          log("Start charging already in progress");
+          return;
+        }
+        executeStartChargingCmd();
         return;
       }
 
@@ -809,11 +888,15 @@ Docker:
       } catch (err) {
         log(`Climate command failed: ${err.message}`);
 
-        // Revert to previous state
-        climateMode = previousMode;
+        // Revert to the state before the command, unless something newer
+        // (the 60-minute auto-off, or Honda's status) changed it meanwhile.
+        // Credit: avtechtimm's fork.
+        if (climateMode !== previousMode) {
+          log("Keeping newer climate state after failed command");
+        }
         brokerClient.publish(
           climateStateTopic,
-          previousMode === "auto" ? "ON" : "OFF",
+          climateMode === "auto" ? "ON" : "OFF",
           mqttOpts
         );
 
@@ -888,6 +971,18 @@ Docker:
         await handleReauth(err.message);
       } finally {
         activeOps.delete('stopCharging');
+      }
+    }
+
+    async function executeStartChargingCmd() {
+      activeOps.add("startCharging");
+      try {
+        await startCharging(getToken, vin);
+      } catch (err) {
+        log(`Start charging command failed: ${err.message}`);
+        await handleReauth(err.message);
+      } finally {
+        activeOps.delete("startCharging");
       }
     }
 
@@ -972,7 +1067,7 @@ Docker:
     }
 
     // Run first poll immediately
-    await poll();
+    await runGuardedPoll();
 
     // Locate vehicle on startup (requires PIN, skip if poll failed)
     if (pin && consecutiveFailures === 0) {
@@ -981,15 +1076,9 @@ Docker:
 
     // Schedule recurring polls
     const pollCycle = async () => {
-      if (activeOps.has('poll')) {
+      if (!(await runGuardedPoll())) {
         log("Skipping scheduled poll (poll in progress)");
         return;
-      }
-      activeOps.add('poll');
-      try {
-        await poll();
-      } finally {
-        activeOps.delete('poll');
       }
       processPendingCommands();
       if (!shuttingDown) {

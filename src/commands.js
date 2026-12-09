@@ -9,6 +9,7 @@ const {
   requestStopCharging,
   requestLocateVehicle,
   requestHornLights,
+  requestStartCharging,
 } = require("./api");
 
 /**
@@ -340,7 +341,28 @@ async function hornLights(
   return true;
 }
 
+// SUCCESS means the car accepted the Charge Now profile, not that current is
+// flowing: a charger that is itself off or scheduled still gives SUCCESS.
+async function startCharging(
+  getToken,
+  vin,
+  { maxAttempts = 3, verifyTimeout = 60000 } = {}
+) {
+  log("Starting charging...");
+  await executeCommand({
+    name: "start charging",
+    httpRequest: () => requestStartCharging(getToken(), vin),
+    topicFilter: "CHARGEMANAGEMENT_UPDATEPROFILE_ASYNC",
+    parseResponse: parseStatusResponse("Start charging"),
+    timeout: verifyTimeout,
+    maxAttempts,
+  });
+  log("Charging start accepted by vehicle");
+  return true;
+}
+
 module.exports = {
+  startCharging,
   hornLights,
   setTargetChargeLevel,
   startClimate,

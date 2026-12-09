@@ -53,6 +53,7 @@ function publishDiscovery(brokerClient, vin, vehicle) {
 
   pub("sensor", "ev_range", {
     name: "Range",
+    device_class: "distance",
     state_class: "measurement",
     unit_of_measurement: "mi",
     icon: "mdi:ev-station",
@@ -62,6 +63,7 @@ function publishDiscovery(brokerClient, vin, vehicle) {
 
   pub("sensor", "odometer", {
     name: "Odometer",
+    device_class: "distance",
     state_class: "total_increasing",
     unit_of_measurement: "mi",
     icon: "mdi:counter",
@@ -102,6 +104,7 @@ function publishDiscovery(brokerClient, vin, vehicle) {
   // Climate preconditioning temperature
   pub("number", "ev_climate_temperature", {
     name: "Climate Temperature",
+    device_class: "temperature",
     icon: "mdi:thermometer",
     state_topic: `honstar-mqtt/${vin}/ev_climate_temperature/state`,
     command_topic: `honstar-mqtt/${vin}/ev_climate_temperature/set`,
@@ -130,6 +133,30 @@ function publishDiscovery(brokerClient, vin, vehicle) {
     name: "Stop Charging",
     icon: "mdi:ev-plug-type1",
     command_topic: `honstar-mqtt/${vin}/stop_charging/set`,
+    payload_press: "PRESS",
+  });
+
+  // When the vehicle data was last updated
+  pub("sensor", "last_updated", {
+    name: "Last Updated",
+    device_class: "timestamp",
+    entity_category: "diagnostic",
+    state_topic: `honstar-mqtt/${vin}/last_updated/state`,
+  });
+
+  // Poll the vehicle now instead of waiting for the next scheduled poll
+  pub("button", "refresh", {
+    name: "Refresh Now",
+    icon: "mdi:refresh",
+    command_topic: `honstar-mqtt/${vin}/refresh/set`,
+    payload_press: "PRESS",
+  });
+
+  // Start charging button (sets charge mode to Charge Now)
+  pub("button", "start_charging", {
+    name: "Start Charging",
+    icon: "mdi:ev-station",
+    command_topic: `honstar-mqtt/${vin}/start_charging/set`,
     payload_press: "PRESS",
   });
 
@@ -172,6 +199,7 @@ function publishDiscovery(brokerClient, vin, vehicle) {
   for (const [, tp] of Object.entries(TIRE_POSITIONS)) {
     pub("sensor", tp.slug, {
       name: tp.name,
+      device_class: "pressure",
       state_class: "measurement",
       unit_of_measurement: "psi",
       icon: "mdi:car-tire-alert",

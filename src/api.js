@@ -1,5 +1,5 @@
 const { v4: uuidv4 } = require("uuid");
-const { CONFIG, log, debug } = require("./config");
+const { CONFIG, log, debug, setLogVin } = require("./config");
 
 function hondaHeaders(accessToken, overrides = {}) {
   return {
@@ -113,6 +113,7 @@ async function getVehicles(accessToken, hidasIdent) {
   }
 
   const vehicles = data.vehicleInfo;
+  for (const v of vehicles) setLogVin(v.VIN);
   for (const v of vehicles) {
     log(
       `Found vehicle: ${v.ModelYear} ${v.DivisionName} ${v.ModelCode} (${v.VIN})`
@@ -303,6 +304,18 @@ async function requestStopCharging(accessToken, vin) {
 // Car finder: action is "lgt" (flash lights), "hrn" (honk horn) or "sop" (stop both)
 const HORN_LIGHT_LABELS = { lgt: "Flash lights", hrn: "Honk horn", sop: "Stop horn/lights" };
 
+// Start charging, as sent by the official app's "Start Charge" button: not a
+// start verb but a charging-profile update to CHARGE_NOW (so it also overrides
+// a charging schedule). Credit: jc22zhao's fork, confirmed on a vehicle.
+async function requestStartCharging(accessToken, vin) {
+  log("Requesting start charging...");
+  return sendCommand("Start charging", "/REST/NGT/ManageCharge/1.0", accessToken, {
+    command: "updateProfile",
+    device: vin,
+    chargingProfile: { chargeMode: "CHARGE_NOW", rateType: "PEAK" },
+  });
+}
+
 async function requestHornLights(accessToken, vin, pin, action) {
   const label = HORN_LIGHT_LABELS[action];
   if (!label) throw new Error(`Invalid horn/lights action: ${action}`);
@@ -335,5 +348,6 @@ module.exports = {
   requestStopCharging,
   requestLocateVehicle,
   requestHornLights,
+  requestStartCharging,
   getClimateStatus,
 };

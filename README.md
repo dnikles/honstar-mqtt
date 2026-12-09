@@ -1,5 +1,5 @@
 > [!NOTE]
-> This is a community fork of [tsightler/honstar-mqtt](https://github.com/tsightler/honstar-mqtt), which was archived because its author no longer owns the vehicle. Thanks to @tsightler for the original work. See [CHANGELOG.md](CHANGELOG.md) for what changed in the fork.
+> This is a community fork of [tsightler/honstar-mqtt](https://github.com/tsightler/honstar-mqtt), which was archived because its author no longer owns the vehicle. Thanks to @tsightler for the original work, and to the [tusc](https://github.com/tusc/honstar-mqtt), [jc22zhao](https://github.com/jc22zhao/honstar-mqtt), and [avtechtimm](https://github.com/avtechtimm/honstar-mqtt) forks for several improvements adopted here. See [CHANGELOG.md](CHANGELOG.md) for what changed in the fork.
 
 # HOnStar MQTT Gateway
 
@@ -12,7 +12,7 @@ The application has full support for Home Assistant MQTT discovery, and can run 
 
 - Battery level (SOC) and range, as reported by the vehicle
 - Plug state and charging state
-- Set target charge level (50-100%), and stop an active charge
+- Set target charge level (50-100%), start charging, and stop an active charge
 - Charge completion time and estimated charge rate (kW)
 - Charge mode, charge-limited reason, and battery preconditioning status
 - Climate preconditioning start/stop with temperature control, synced with Honda's reported status
@@ -21,7 +21,8 @@ The application has full support for Home Assistant MQTT discovery, and can run 
 - Odometer
 - Tire pressures with warning states and recommended pressures
 - Vehicle location (updated on startup, on odometer change, or on demand via a button)
-- Home Assistant MQTT discovery (automatic entity creation)
+- Home Assistant MQTT discovery (automatic entity creation), re-sent when Home Assistant or the broker restarts
+- On-demand refresh, and a Last Updated sensor showing when the vehicle's data is from
 - Configurable poll interval (900 seconds minimum)
 
 ## Notes
@@ -161,6 +162,7 @@ Once running, the following entities are automatically created via MQTT discover
 | Charge State | Binary Sensor | Charging or not |
 | Plug State | Binary Sensor | Plugged in or not |
 | Target Charge Level | Number | Settable charge target (50-100%) for the car's current location; attributes show home and away targets |
+| Start Charging | Button | Start charging now; also sets charge mode to Charge Now, overriding a schedule |
 | Stop Charging | Button | Stop an active charge session |
 | Estimated Charge Completion | Sensor | Time the charge is expected to finish |
 | Estimated Charge Rate | Sensor | Estimated charging rate (kW) |
@@ -175,6 +177,8 @@ Once running, the following entities are automatically created via MQTT discover
 | Stop Horn & Lights | Button | Stop an active horn/lights alert (PIN) |
 | Location | Device Tracker | Vehicle GPS location (PIN) |
 | Locate Vehicle | Button | Trigger an on-demand location update (PIN) |
+| Refresh Now | Button | Poll the vehicle now (ignored within a minute of the last poll) |
+| Last Updated | Sensor | When the vehicle's data was last updated (diagnostic) |
 | Tire Pressure (x4) | Sensor | Tire pressure (psi), with warning state and recommended pressure as attributes |
 
 ### MQTT topics
